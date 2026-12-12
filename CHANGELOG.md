@@ -12,9 +12,10 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 - Read generator inputs from local Git objects in a full clone and verify the upstream MIT
   licence against its reviewed SHA-256 digest.
-- Confine generator output paths to the module root with `os.Root`, reject symlinked parents
-  and targets, and replace generated files via same-directory temporary file and rename (atomic
-  on Unix).
+- Confine generator output pathname resolution to the module root with `os.Root`, reject symlinked
+  parents and targets, and replace generated files via same-directory temporary file and rename
+  (atomic on Unix; as with `os.Root`, an already-open parent directory moved outside the module
+  after verification cannot be prevented from userspace).
 
 ### Changed
 
