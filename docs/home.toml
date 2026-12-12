@@ -1,0 +1,35 @@
+tagline = "Go port of optiosteam/belgian-region-zip: Belgian postcodes, municipalities, provinces and regions"
+lead = "Map all 1,146 Belgian postcodes to Dutch and French municipalities, provinces and regions (Flanders, Wallonia, Brussels-Capital), with lookups in both directions. Static Go tables are generated from optiosteam/belgian-region-zip 1.0.0 and verified against 1,196 shared PHP conformance fixtures. Use the adapter with Laravel for Go v0.3.0, or import the stdlib-only core package standalone."
+install = "go get github.com/bowerbird-si/laravel-go-belgian-postcodes"
+
+[[feature]]
+title = "Full PHP 1.0.0 parity"
+text = "Matches all three BelgianRegionZipHelper methods, ASCII case-folding rules, fallback behaviour and both exception messages across 1,196 PHP fixtures."
+
+[[feature]]
+title = "Typed regions and provinces"
+text = "Distinguishes Belgium's three constitutional regions (Flanders, Wallonia, Brussels-Capital), ten provinces and 11 ISO 3166-2:BE postal subdivisions."
+
+[[feature]]
+title = "Bidirectional lookups"
+text = "Resolve a postcode to its municipalities, province and region, or query postcodes by region, province, ISO code or municipality name in O(log n) time."
+
+[[feature]]
+title = "Stdlib-only core package"
+text = "All 1,146 postcodes and 11 subdivisions compile into static Go tables with fresh copied slices, zero third-party dependencies and 32-bit GOARCH=386 support."
+
+[[feature]]
+title = "Laravel for Go v0.3.0 adapter"
+text = "Ships laravelbelgianpostcodes.Package, a BelgianPostcodes application service and context helpers alongside the standalone core package."
+
+[[example]]
+title = "Look up municipalities by postcode"
+code = "m, ok, err := belgianpostcodes.MunicipalitiesByZipCode(8000, \"BE-Vwv\", \"nl\")\nif err == nil && ok {\n\tnames, _ := m.Single()\n\tfmt.Println(names) // [Brugge Koolkerke]\n}"
+
+[[example]]
+title = "Resolve region and province"
+code = "entry, ok := belgianpostcodes.Lookup(8000)\nfmt.Println(ok, entry.Region, entry.Province) // true BE-VLG BE-VWV"
+
+[[example]]
+title = "Reverse lookup by municipality"
+code = "matches := belgianpostcodes.PostcodesByMunicipality(\"Bruxelles\")\nfmt.Println(matches[0].ZipCode) // 1000"
