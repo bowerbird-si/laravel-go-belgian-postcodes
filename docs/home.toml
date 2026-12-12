@@ -12,7 +12,7 @@ text = "Distinguishes Belgium's three constitutional regions (Flanders, Wallonia
 
 [[feature]]
 title = "Bidirectional lookups"
-text = "Resolve a postcode to its municipalities, province and region, or query postcodes by region, province, ISO code or municipality name in O(log n) time."
+text = "Resolve a postcode to its municipalities, province and region, or query postcodes by region, province, ISO code or municipality name."
 
 [[feature]]
 title = "Stdlib-only core package"

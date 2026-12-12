@@ -53,15 +53,15 @@ zips, err := belgianpostcodes.ZipCodesByRegionISOCode("be-bru")
 if err != nil {
 	return err
 }
-// len(zips) == 22
+fmt.Println(len(zips)) // 22
 
 names, ok, err := belgianpostcodes.MunicipalitiesByZipCode(8000, "BE-Vwv", "nl")
 if err != nil {
 	return err
 }
 if ok {
-	nl, _ := names.Single() // []string{"Brugge", "Koolkerke"}
-	_ = nl
+	nl, _ := names.Single()
+	fmt.Println(nl) // [Brugge Koolkerke]
 }
 
 both, ok, err := belgianpostcodes.MunicipalitiesByZipCode(1000, "", "")
@@ -69,8 +69,8 @@ if err != nil {
 	return err
 }
 if ok {
-	pair, _ := both.Bilingual() // NL: ["Brussel"], FR: ["Bruxelles"]
-	_ = pair
+	pair, _ := both.Bilingual()
+	fmt.Println(pair.NL, pair.FR) // [Brussel] [Bruxelles]
 }
 ```
 

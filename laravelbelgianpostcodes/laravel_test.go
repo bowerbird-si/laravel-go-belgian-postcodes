@@ -77,6 +77,28 @@ func TestAdapterHelpersMatchPHPFixtures(t *testing.T) {
 	if len(gotRegions) != len(regDoc.Cases[0].Value) {
 		t.Fatalf("Regions(ctx) len = %d, want %d", len(gotRegions), len(regDoc.Cases[0].Value))
 	}
+	for i, rawPair := range regDoc.Cases[0].Value {
+		var pair [2]json.RawMessage
+		if err := json.Unmarshal(rawPair, &pair); err != nil {
+			t.Fatalf("pair %d: %v", i, err)
+		}
+		var code string
+		if err := json.Unmarshal(pair[0], &code); err != nil {
+			t.Fatalf("pair %d code: %v", i, err)
+		}
+		var names struct {
+			En string `json:"en"`
+			Nl string `json:"nl"`
+			Fr string `json:"fr"`
+		}
+		if err := json.Unmarshal(pair[1], &names); err != nil {
+			t.Fatalf("pair %d names: %v", i, err)
+		}
+		got := gotRegions[i]
+		if got.ISOCode != code || got.En != names.En || got.Nl != names.Nl || got.Fr != names.Fr {
+			t.Errorf("row %d: got %+v, want %s (%+v)", i, got, code, names)
+		}
+	}
 
 	// Zipcodes fixture
 	rawZips, err := os.ReadFile(filepath.Join(fixturesDir, "zipcodes.json"))

@@ -50,9 +50,9 @@ regions and is not part of any province.
 
 **Cause:** `v0.1.0` reproduces `optiosteam/belgian-region-zip` 1.0.0 (released August 2021)
 verbatim. That upstream release contains 427 double-encoded UTF-8 municipality strings (such as
-`PiÃ©trebais` and `CÃ©roux - Mousty`), 31 non-Brussels `nl`/`fr` hyphen-spacing differences (such
-as `Louvain - La - Neuve` vs `Louvain-La-Neuve`), and predates the 1 January 2025 Belgian
-municipal mergers.
+`PiÃ©trebais` and `CÃ©roux - Mousty`), 31 non-Brussels postcodes whose `nl` and `fr` lists differ
+(including hyphen-spacing differences such as `Louvain - La - Neuve` vs `Louvain-La-Neuve`), and
+predates the 1 January 2025 Belgian municipal mergers.
 
 **Fix:** Do not hand-edit `data_gen.go`. Track the planned primary-source data refresh in
 [issue #3](https://github.com/bowerbird-si/laravel-go-belgian-postcodes/issues/3).

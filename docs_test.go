@@ -132,29 +132,46 @@ func Example_cookbookReverseLookupAndAllowlist() {
 }
 
 func Example_migratingFromPhpAndTroubleshooting() {
-	zips, err := belgianpostcodes.ZipCodesByRegionISOCode("be-bru")
-	if err != nil {
-		panic(err)
-	}
-	names, ok, err := belgianpostcodes.MunicipalitiesByZipCode(8000, "BE-Vwv", "nl")
-	if err != nil || !ok {
-		panic(err)
-	}
-	nl, _ := names.Single()
+	migrate := func() error {
+		zips, err := belgianpostcodes.ZipCodesByRegionISOCode("be-bru")
+		if err != nil {
+			return err
+		}
+		fmt.Println(len(zips))
 
-	both, ok, err := belgianpostcodes.MunicipalitiesByZipCode(1000, "", "")
-	if err != nil || !ok {
+		names, ok, err := belgianpostcodes.MunicipalitiesByZipCode(8000, "BE-Vwv", "nl")
+		if err != nil {
+			return err
+		}
+		if ok {
+			nl, _ := names.Single()
+			fmt.Println(nl)
+		}
+
+		both, ok, err := belgianpostcodes.MunicipalitiesByZipCode(1000, "", "")
+		if err != nil {
+			return err
+		}
+		if ok {
+			pair, _ := both.Bilingual()
+			fmt.Println(pair.NL, pair.FR)
+		}
+		return nil
+	}
+	if err := migrate(); err != nil {
 		panic(err)
 	}
-	pair, _ := both.Bilingual()
 
 	flanders, err := belgianpostcodes.ParseRegion("BE-VLG")
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(len(zips), nl, pair.NL, pair.FR, len(belgianpostcodes.PostcodesInRegion(flanders)))
+	fmt.Println(len(belgianpostcodes.PostcodesInRegion(flanders)))
 	// Output:
-	// 22 [Brugge Koolkerke] [Brussel] [Bruxelles] 519
+	// 22
+	// [Brugge Koolkerke]
+	// [Brussel] [Bruxelles]
+	// 519
 }
 
 func Example_homeTomlSnippets() {

@@ -6,6 +6,14 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
+Requires Go 1.27 or newer; the `laravelbelgianpostcodes` adapter targets `go.laravel.com` v0.3.0, while the root `belgianpostcodes` package uses only the Go standard library.
+
 ### Added
 
-- The package scaffold.
+- Framework-free root package (`belgianpostcodes`) with static Go tables generated from `optiosteam/belgian-region-zip` 1.0.0 (`internal/gen`), covering all 11 ISO 3166-2:BE postal subdivisions, 1,146 Belgian postcodes, and 2,721 Dutch and 2,721 French municipality entries, with SHA-256 provenance (`data/PROVENANCE.json`).
+- Typed `Region` (`RegionBrusselsCapital`, `RegionFlanders`, `RegionWallonia`), `Province`, `ISORegion`, `Language`, `Municipalities`, `BilingualMunicipalities`, `Postcode`, `RegionInfo`, sentinel errors (`ErrInvalidISO3166RegionCode`, `ErrZipcodeDoesNotBelongToRegion`), and typed error structs matching PHP's exception messages verbatim.
+- Full PHP 1.0.0 parity entry points (`Regions`, `ZipCodesByRegionISOCode`, `MunicipalitiesByZipCode`) verified against 1,196 shared PHP conformance fixtures, plus bidirectional lookups (`Lookup`, `IsValidPostcode`, `RegionForPostcode`, `ProvinceForPostcode`, `ISORegionForPostcode`, `PostcodesInISORegion`, `PostcodesInProvince`, `PostcodesInRegion`, `PostcodesByMunicipality`, `AllPostcodes`, `Provenance`).
+- Laravel for Go v0.3.0 adapter (`laravelbelgianpostcodes`) with `Package`, `New()`, `BelgianPostcodes`, `From(ctx)`, and context helpers mirroring the root package.
+- User documentation (`docs/`), `docs/home.toml`, README, and runnable `Example*` tests.
