@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,22 +12,7 @@ import (
 func initSyntheticRepo(t *testing.T, license string, files map[string]string) (string, string) {
 	t.Helper()
 	dir := t.TempDir()
-	runGit := func(args ...string) string {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = append(gitEnv(),
-			"GIT_AUTHOR_NAME=Test",
-			"GIT_AUTHOR_EMAIL=test@example.invalid",
-			"GIT_COMMITTER_NAME=Test",
-			"GIT_COMMITTER_EMAIL=test@example.invalid",
-		)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
-	runGit("init", "-q")
+	runGit(t, dir, "init", "-q")
 	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte(license), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -39,10 +25,46 @@ func initSyntheticRepo(t *testing.T, license string, files map[string]string) (s
 			t.Fatal(err)
 		}
 	}
-	runGit("add", "-A")
-	runGit("commit", "-q", "-m", "fixture")
-	head := runGit("rev-parse", "HEAD")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "fixture")
+	head := runGit(t, dir, "rev-parse", "HEAD")
 	return dir, head
+}
+
+func runGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(gitEnv(),
+		"GIT_AUTHOR_NAME=Test",
+		"GIT_AUTHOR_EMAIL=test@example.invalid",
+		"GIT_COMMITTER_NAME=Test",
+		"GIT_COMMITTER_EMAIL=test@example.invalid",
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func reviewedLicence(t *testing.T) string {
+	t.Helper()
+	notice, err := os.ReadFile("../../NOTICE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, licence, found := strings.Cut(strings.ReplaceAll(string(notice), "\r\n", "\n"), "Licence: MIT\n\n")
+	if !found {
+		t.Fatal("NOTICE is missing the upstream licence")
+	}
+	return licence
+}
+
+func pinSyntheticCommit(t *testing.T, head string) {
+	t.Helper()
+	original := upstream.commit
+	t.Cleanup(func() { upstream.commit = original })
+	upstream.commit = head
 }
 
 func validSyntheticFiles() map[string]string {
@@ -106,40 +128,85 @@ func validSyntheticFiles() map[string]string {
 	}
 }
 
-func TestVerifyRejectsWrongCommitAndNonMITLicence(t *testing.T) {
-	dir, head := initSyntheticRepo(t, "MIT License\n", validSyntheticFiles())
-	if _, err := verify(dir); err == nil {
-		t.Fatal("expected verify to reject mismatched commit SHA")
+func TestVerifyRejectsWrongCommit(t *testing.T) {
+	dir, _ := initSyntheticRepo(t, reviewedLicence(t), nil)
+	if _, err := verify(dir); err == nil || !strings.Contains(err.Error(), "pinned") {
+		t.Fatalf("verify got %v, want a pin mismatch", err)
 	}
+}
 
-	orig := upstream
-	t.Cleanup(func() { upstream = orig })
-	upstream.commit = head
+func TestGenerateRejectsLicenceDigestMismatch(t *testing.T) {
+	licence := reviewedLicence(t)
+	t.Run("changed body with MIT heading", func(t *testing.T) {
+		changed := licence + "Additional terms.\n"
+		dir, head := initSyntheticRepo(t, changed, nil)
+		pinSyntheticCommit(t, head)
 
-	src, err := verify(dir)
-	if err != nil {
-		t.Fatalf("verify failed: %v", err)
-	}
-	if err := checkLicence(src); err != nil {
-		t.Fatalf("checkLicence failed on MIT: %v", err)
-	}
+		outputs, err := generate(dir)
+		digests := "has SHA-256 " + sha256Hex([]byte(changed)) + ", want " + upstream.licenceSHA256
+		if err == nil || !strings.Contains(err.Error(), digests) || outputs != nil {
+			t.Fatalf("generate got %d outputs and error %v, want licence review error", len(outputs), err)
+		}
+	})
+	t.Run("missing blob", func(t *testing.T) {
+		dir, head := initSyntheticRepo(t, licence, nil)
+		pinSyntheticCommit(t, head)
+		blob := runGit(t, dir, "rev-parse", "HEAD:LICENSE")
+		if err := os.Remove(filepath.Join(dir, ".git", "objects", blob[:2], blob[2:])); err != nil {
+			t.Fatal(err)
+		}
 
-	nonMITDir, nonMITHead := initSyntheticRepo(t, "GNU GENERAL PUBLIC LICENSE\n", validSyntheticFiles())
-	upstream.commit = nonMITHead
-	src2, err := verify(nonMITDir)
-	if err != nil {
-		t.Fatalf("verify non-MIT repo: %v", err)
+		_, err := generate(dir)
+		if err == nil || !strings.Contains(err.Error(), "read Git blob") {
+			t.Fatalf("generate got %v, want a missing blob error despite LICENSE in the worktree", err)
+		}
+	})
+}
+
+func TestVerifyRejectsIncompleteClone(t *testing.T) {
+	for _, key := range []string{"extensions.partialClone", "remote.cache.promisor", "remote.cache.partialCloneFilter"} {
+		t.Run(key, func(t *testing.T) {
+			dir, head := initSyntheticRepo(t, reviewedLicence(t), nil)
+			pinSyntheticCommit(t, head)
+			runGit(t, dir, "config", key, "true")
+
+			if _, err := verify(dir); err == nil || !strings.Contains(err.Error(), "partial-clone or promisor") {
+				t.Fatalf("verify got %v, want a partial-clone error", err)
+			}
+		})
 	}
-	if err := checkLicence(src2); err == nil {
-		t.Fatal("expected checkLicence to reject non-MIT licence")
+	t.Run("shallow", func(t *testing.T) {
+		dir, head := initSyntheticRepo(t, reviewedLicence(t), nil)
+		pinSyntheticCommit(t, head)
+		if err := os.WriteFile(filepath.Join(dir, ".git", "shallow"), []byte(head+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := verify(dir); err == nil || !strings.Contains(err.Error(), "is shallow") {
+			t.Fatalf("verify got %v, want a shallow-clone error", err)
+		}
+	})
+}
+
+func TestGitEnvDisablesFetching(t *testing.T) {
+	t.Setenv("GIT_NO_LAZY_FETCH", "0")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file")
+	env := gitEnv()
+	for _, kv := range env {
+		if kv == "GIT_NO_LAZY_FETCH=0" || kv == "GIT_ALLOW_PROTOCOL=file" {
+			t.Errorf("gitEnv retained %s", kv)
+		}
+	}
+	for _, want := range []string{"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL="} {
+		if !slices.Contains(env, want) {
+			t.Errorf("gitEnv missing %s", want)
+		}
 	}
 }
 
 func TestGenerateAndCheckOutputsRoundTrip(t *testing.T) {
-	dir, head := initSyntheticRepo(t, "MIT License\n", validSyntheticFiles())
-	orig := upstream
-	t.Cleanup(func() { upstream = orig })
-	upstream.commit = head
+	dir, head := initSyntheticRepo(t, reviewedLicence(t), validSyntheticFiles())
+	pinSyntheticCommit(t, head)
 
 	outputs, err := generate(dir)
 	if err != nil {
@@ -174,13 +241,11 @@ func TestLoadDatasetRejectsCombinedMismatch(t *testing.T) {
 		`"Different"`,
 		1,
 	)
-	dir, head := initSyntheticRepo(t, "MIT License\n", files)
-	orig := upstream
-	t.Cleanup(func() { upstream = orig })
-	upstream.commit = head
+	dir, head := initSyntheticRepo(t, reviewedLicence(t), files)
+	pinSyntheticCommit(t, head)
 
-	if _, err := generate(dir); err == nil {
-		t.Fatal("expected generate to reject mismatch between combined and fr mapping")
+	if _, err := generate(dir); err == nil || !strings.Contains(err.Error(), "combined mapping mismatch") {
+		t.Fatalf("generate got %v, want a combined mapping mismatch", err)
 	}
 }
 

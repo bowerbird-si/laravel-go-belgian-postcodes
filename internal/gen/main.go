@@ -1,8 +1,8 @@
 // Command gen builds the bundled Belgian postcode tables and provenance record of this module.
 //
 // It reads the PHP package this module ports (optiosteam/belgian-region-zip 1.0.0, MIT) directly
-// from a Git checkout at its pinned commit, verifies the checkout commit, MIT licence and
-// parity.toml pin, and writes:
+// from a maintainer-created full clone at its pinned commit. It verifies the commit, MIT licence
+// and parity.toml pin before writing these files.
 //
 //   - data_gen.go: static Go tables for all 11 ISO 3166-2:BE subdivisions, 1,146 postcodes,
 //     2,721 Dutch and 2,721 French municipality entries, and a precomputed normalized
@@ -10,8 +10,7 @@
 //   - data/PROVENANCE.json: pinned upstream metadata, SHA-256 digests of the four upstream JSON
 //     files and of data_gen.go, and dataset counts.
 //
-// Run it from the module root with a Git checkout of optiosteam/belgian-region-zip at its pinned
-// commit:
+// Run it from the module root. The generator requires a full clone and reads local Git objects.
 //
 //	BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen
 //	BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen -check
@@ -22,6 +21,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"go/format"
@@ -35,12 +35,13 @@ import (
 )
 
 type pin struct {
-	pkg     string
-	version string
-	commit  string
-	license string
-	url     string
-	licence string
+	pkg           string
+	version       string
+	commit        string
+	license       string
+	url           string
+	licence       string
+	licenceSHA256 string
 }
 
 var upstream = pin{
@@ -50,14 +51,14 @@ var upstream = pin{
 	license: "MIT",
 	url:     "https://github.com/optiosteam/belgian-region-zip",
 	licence: "LICENSE",
+	// SHA-256 of the reviewed LICENSE blob at the pinned commit.
+	licenceSHA256: "208cb87308a4a552afeda0dbd91db2b4b035ca366764a3bfbbae56163e78cc9b",
 }
 
 const (
 	generatedGoPath = "data_gen.go"
 	provenancePath  = "data/PROVENANCE.json"
 )
-
-var mitLicence = []byte("MIT License")
 
 var sourceFiles = []string{
 	"belgian_region_iso3166.json",
@@ -87,7 +88,7 @@ var isoMetadata = map[string]isoMeta{
 }
 
 func main() {
-	dir := flag.String("source", os.Getenv("BELGIAN_POSTCODES_SOURCE"), "Git checkout of "+upstream.pkg+" "+upstream.version+" at its pinned commit (default: $BELGIAN_POSTCODES_SOURCE)")
+	dir := flag.String("source", os.Getenv("BELGIAN_POSTCODES_SOURCE"), "Maintainer-created full clone of "+upstream.pkg+" "+upstream.version+" at its pinned commit (default: $BELGIAN_POSTCODES_SOURCE)")
 	check := flag.Bool("check", false, "compare the committed files with what gen would write, and write nothing")
 	flag.Parse()
 	if *dir == "" {
@@ -270,7 +271,10 @@ func verify(dir string) (source, error) {
 		return source{}, fmt.Errorf("%s is not a Git checkout: gen reads %s's files from the pinned commit's objects", dir, upstream.pkg)
 	}
 	src := source{dir: dir}
-	head, err := src.git("rev-parse", "HEAD")
+	if err := src.verifyFullClone(); err != nil {
+		return source{}, err
+	}
+	head, err := src.git("rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
 		return source{}, fmt.Errorf("git rev-parse HEAD in %s: %w", dir, err)
 	}
@@ -281,14 +285,36 @@ func verify(dir string) (source, error) {
 	return src, nil
 }
 
+func (s source) verifyFullClone() error {
+	// Git config exits 1 when no keys match. Reject partial-clone settings
+	// before requesting any objects, including on Git versions without GIT_NO_LAZY_FETCH.
+	_, err := s.git("config", "--includes", "--get-regexp", `^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$`)
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return fmt.Errorf("%s has partial-clone or promisor settings. Use a maintainer-created full clone", s.dir)
+	case !errors.As(err, &exit) || exit.ExitCode() != 1 || len(exit.Stderr) != 0:
+		return fmt.Errorf("inspect Git clone configuration in %s: %w", s.dir, err)
+	}
+
+	shallow, err := s.git("rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return fmt.Errorf("check whether %s is shallow: %w", s.dir, err)
+	}
+	if strings.TrimSpace(string(shallow)) != "false" {
+		return fmt.Errorf("%s is shallow. Use a maintainer-created full clone", s.dir)
+	}
+	return nil
+}
+
 func checkLicence(src source) error {
 	licence, err := src.readFile(upstream.licence)
 	if err != nil {
 		return fmt.Errorf("%s of %s: %w", upstream.licence, upstream.pkg, err)
 	}
-	if !bytes.Contains(licence, mitLicence) {
-		return fmt.Errorf("%s of %s at %s doesn't say it is MIT licensed: read STANDARDS.md section 2 before reading the package's source",
-			upstream.licence, upstream.pkg, src.commit[:12])
+	if got := sha256Hex(licence); got != upstream.licenceSHA256 {
+		return fmt.Errorf("%s of %s at %s has SHA-256 %s, want %s. Review the upstream licence before updating the digest",
+			upstream.licence, upstream.pkg, src.commit, got, upstream.licenceSHA256)
 	}
 	return nil
 }
@@ -300,19 +326,21 @@ func (s source) git(args ...string) ([]byte, error) {
 }
 
 func gitEnv() []string {
-	env := make([]string, 0, len(os.Environ())+3)
+	env := make([]string, 0, len(os.Environ())+5)
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(v, "GIT_") {
 			env = append(env, v)
 		}
 	}
-	return append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1")
+	// Deny all transport protocols as a fallback for older Git versions.
+	return append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
+		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=")
 }
 
 func (s source) readFile(path string) ([]byte, error) {
-	out, err := s.git("show", s.commit+":"+path)
+	out, err := s.git("cat-file", "blob", s.commit+":"+path)
 	if err != nil {
-		return nil, fmt.Errorf("git show %s:%s: %w", s.commit[:12], path, err)
+		return nil, fmt.Errorf("read Git blob %s:%s: %w", s.commit, path, err)
 	}
 	return out, nil
 }
@@ -712,39 +740,6 @@ func renderProvenance(ds dataset, goSrc []byte) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
-}
-
-func writeOutputs(root string, outputs []output) error {
-	for _, out := range outputs {
-		path := filepath.Join(root, out.path)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(path, out.data, 0o644); err != nil {
-			return err
-		}
-		if err := os.Chmod(path, 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func checkOutputs(root string, outputs []output) error {
-	var problems []string
-	for _, out := range outputs {
-		committed, err := os.ReadFile(filepath.Join(root, out.path))
-		switch {
-		case err != nil:
-			problems = append(problems, out.path+": "+err.Error())
-		case !bytes.Equal(committed, out.data):
-			problems = append(problems, out.path+" differs from what gen would write")
-		}
-	}
-	if len(problems) > 0 {
-		return fmt.Errorf("%s", strings.Join(problems, "; "))
-	}
-	return nil
 }
 
 func sha256Hex(data []byte) string {

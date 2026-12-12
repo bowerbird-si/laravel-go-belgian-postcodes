@@ -35,6 +35,19 @@ This package follows optiosteam/belgian-region-zip, and PHP is the oracle:
 
 Never edit generated fixtures by hand. See [conformance/README.md](conformance/README.md).
 
+## Regenerate the postcode tables
+
+Use a maintainer-created full clone of `optiosteam/belgian-region-zip` and check out the commit
+pinned in `parity.toml`. Run the following command from the module root.
+
+```sh
+BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen
+```
+
+The generator reads local Git objects and rejects shallow or partial clones. It checks the
+upstream `LICENSE` against the reviewed SHA-256 digest before reading the data. Add `-check`
+to compare the generated output with the existing files.
+
 ## Commits and pull requests
 
 Conventional Commits (`fix: …`, `feat(config): …`, `feat!: …` for a breaking change). Describe what you

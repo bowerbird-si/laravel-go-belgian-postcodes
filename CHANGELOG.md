@@ -6,6 +6,20 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
+### Fixed
+
+- Read generator inputs from local Git objects in a full clone and verify the upstream MIT
+  licence against its reviewed SHA-256 digest.
+- Reject symlinked and out-of-module generator output paths, and replace generated files by
+  atomic rename.
+
+### Changed
+
+- Explain request-boundary byte limits for municipality names and ISO codes, and the Laravel
+  for Go v0.3.0 adapter's 64-bit requirement.
+
 ## [0.1.0] - 2026-12-12
 
 Requires Go 1.27 or newer; the `laravelbelgianpostcodes` adapter targets `go.laravel.com` v0.3.0, while the root `belgianpostcodes` package uses only the Go standard library.

@@ -30,7 +30,8 @@ func Regions() []RegionInfo {
 //
 // regionISOCode is matched ASCII case-insensitively (matching PHP's strtoupper()). Unknown or
 // empty codes return [*InvalidISO3166RegionCodeError] (matching [ErrInvalidISO3166RegionCode])
-// with the ASCII-uppercased input. The returned slice is a fresh copy.
+// with the ASCII-uppercased input. See [ParseISORegion] for handling untrusted codes.
+// The returned slice is a fresh copy.
 //
 // PHP: BelgianRegionZipHelper::getZipCodesByRegionIsoCode($regionIsoCode).
 func ZipCodesByRegionISOCode(regionISOCode string) ([]int, error) {
@@ -194,9 +195,9 @@ func PostcodesInRegion(region Region) []int {
 	return out
 }
 
-// PostcodesByMunicipality performs an O(log n) reverse lookup, returning all postcodes whose Dutch
-// (nl) or French (fr) municipality list contains name (case-insensitive exact name match after
-// trimming Unicode whitespace).
+// PostcodesByMunicipality returns all postcodes whose Dutch or French municipality list
+// contains name. It trims Unicode whitespace and lowercases the input before searching the
+// municipality index. HTTP handlers should limit untrusted names by byte length before calling it.
 //
 // Results are returned in ascending ZipCode order. Returns nil for empty, whitespace-only, or
 // unmatched input.

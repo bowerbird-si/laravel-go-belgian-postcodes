@@ -187,8 +187,12 @@ and the [Cookbook](https://github.com/bowerbird-si/laravel-go-belgian-postcodes/
 | `github.com/bowerbird-si/laravel-go-belgian-postcodes` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
 <!-- /kit:compatibility -->
 
+The core `belgianpostcodes` package builds and passes its tests on `GOARCH=386`.
+The `laravelbelgianpostcodes` adapter requires a 64-bit target because
+`go.laravel.com@v0.3.0/pagination` uses a `maxPage` constant that overflows a 32-bit `int`.
+
 <!-- kit:counts -->
-33 tests · 1,196 PHP fixtures (counted by `kit readme`)
+40 tests · 1,196 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

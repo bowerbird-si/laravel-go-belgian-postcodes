@@ -353,7 +353,9 @@ func AllISORegions() []ISORegion {
 
 // ParseISORegion parses one of the 11 Belgian ISO 3166-2 postal subdivision codes ASCII
 // case-insensitively, matching PHP's BelgianRegionZipHelper::getZipCodesByRegionIsoCode().
-// Unknown codes return [*InvalidISO3166RegionCodeError].
+// Unknown codes return [*InvalidISO3166RegionCodeError]. For PHP error parity, producing
+// an ASCII-uppercased copy of an invalid code can allocate in proportion to its byte length.
+// HTTP handlers should limit untrusted codes by byte length before calling it.
 func ParseISORegion(s string) (ISORegion, error) {
 	if iso, ok := parseISORegionBorrowed(s); ok {
 		return iso, nil

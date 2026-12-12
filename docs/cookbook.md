@@ -89,9 +89,14 @@ brugge := belgianpostcodes.PostcodesByMunicipality("  brugge ")
 // len(brugge) == 1, brugge[0].ZipCode == 8000, brugge[0].Province == ProvinceWestFlanders
 ```
 
-`PostcodesByMunicipality` trims Unicode whitespace, matches case-insensitively against a
-precomputed index of both `nl` and `fr` municipality names in `O(log n)` time, and returns `nil`
-for empty or unknown names.
+`PostcodesByMunicipality` trims Unicode whitespace and lowercases the input before searching
+the Dutch and French municipality index. It returns `nil` for empty or unknown names.
+
+In an HTTP handler, reject oversized strings by byte length (`len(s)`) before calling the
+lookup helpers. Municipality lookup normalizes the full input, and `ParseISORegion` and
+`ZipCodesByRegionISOCode` can allocate an ASCII-uppercased copy of an invalid code to match
+PHP's error text. Set field limits at the request boundary so that work and memory use stay
+bounded.
 
 ## Collect every postcode in a region or province
 
