@@ -1,0 +1,10 @@
+{
+    "methods": [
+        "Optios\\BelgianRegionZip\\BelgianRegionZipHelper::getMunicipalitiesByZipCode",
+        "Optios\\BelgianRegionZip\\BelgianRegionZipHelper::getRegions",
+        "Optios\\BelgianRegionZip\\BelgianRegionZipHelper::getZipCodesByRegionIsoCode",
+        "Optios\\BelgianRegionZip\\Exception\\InvalidIso3166RegionCodeException::__construct",
+        "Optios\\BelgianRegionZip\\Exception\\ZipcodeDoesNotBelongToRegionException::__construct"
+    ],
+    "properties": []
+}

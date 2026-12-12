@@ -1,0 +1,383 @@
+{
+    "cases": [
+        {
+            "id": "municipalities:lang:nl-lower",
+            "zip": 1000,
+            "region": null,
+            "language": "nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Brussel"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:nl-upper",
+            "zip": 1000,
+            "region": null,
+            "language": "NL",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Brussel"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:nl-mixed",
+            "zip": 1000,
+            "region": null,
+            "language": "Nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Brussel"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:fr-lower",
+            "zip": 1000,
+            "region": null,
+            "language": "fr",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Bruxelles"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:fr-upper",
+            "zip": 1000,
+            "region": null,
+            "language": "FR",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Bruxelles"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:fr-mixed",
+            "zip": 1000,
+            "region": null,
+            "language": "Fr",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Bruxelles"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:null",
+            "zip": 1000,
+            "region": null,
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": {
+                    "nl": [
+                        "Brussel"
+                    ],
+                    "fr": [
+                        "Bruxelles"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "municipalities:lang:fallback-en",
+            "zip": 1000,
+            "region": null,
+            "language": "en",
+            "outcome": {
+                "ok": true,
+                "value": {
+                    "nl": [
+                        "Brussel"
+                    ],
+                    "fr": [
+                        "Bruxelles"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "municipalities:lang:fallback-de",
+            "zip": 1000,
+            "region": null,
+            "language": "de",
+            "outcome": {
+                "ok": true,
+                "value": {
+                    "nl": [
+                        "Brussel"
+                    ],
+                    "fr": [
+                        "Bruxelles"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "municipalities:lang:fallback-empty",
+            "zip": 1000,
+            "region": null,
+            "language": "",
+            "outcome": {
+                "ok": true,
+                "value": {
+                    "nl": [
+                        "Brussel"
+                    ],
+                    "fr": [
+                        "Bruxelles"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "municipalities:lang:diff-non-brussels-nl",
+            "zip": 1348,
+            "region": null,
+            "language": "nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Louvain - La - Neuve"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:diff-non-brussels-fr",
+            "zip": 1348,
+            "region": null,
+            "language": "fr",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Louvain-La-Neuve"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:mojibake-nl",
+            "zip": 1341,
+            "region": null,
+            "language": "nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "CÃ©roux - Mousty"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:lang:mojibake-fr",
+            "zip": 1341,
+            "region": null,
+            "language": "fr",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "CÃ©roux-Mousty"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:region:match-exact",
+            "zip": 8000,
+            "region": "BE-VWV",
+            "language": "nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Brugge",
+                    "Koolkerke"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:region:match-mixed-case",
+            "zip": 8000,
+            "region": "BE-Vwv",
+            "language": "nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Brugge",
+                    "Koolkerke"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:region:match-lower-both",
+            "zip": 1000,
+            "region": "be-bru",
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": {
+                    "nl": [
+                        "Brussel"
+                    ],
+                    "fr": [
+                        "Bruxelles"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "municipalities:region:match-fr",
+            "zip": 1050,
+            "region": "BE-BRU",
+            "language": "fr",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Ixelles"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:region:mismatch-other-region",
+            "zip": 8000,
+            "region": "BE-BRU",
+            "language": null,
+            "outcome": {
+                "ok": false,
+                "exception": "Optios\\BelgianRegionZip\\Exception\\ZipcodeDoesNotBelongToRegionException",
+                "message": "Zip code 8000 does not belong to region BE-BRU"
+            }
+        },
+        {
+            "id": "municipalities:region:mismatch-lower-region",
+            "zip": 8000,
+            "region": "be-bru",
+            "language": "nl",
+            "outcome": {
+                "ok": false,
+                "exception": "Optios\\BelgianRegionZip\\Exception\\ZipcodeDoesNotBelongToRegionException",
+                "message": "Zip code 8000 does not belong to region BE-BRU"
+            }
+        },
+        {
+            "id": "municipalities:region:mismatch-nonexistent-zip",
+            "zip": 9999,
+            "region": "BE-BRU",
+            "language": null,
+            "outcome": {
+                "ok": false,
+                "exception": "Optios\\BelgianRegionZip\\Exception\\ZipcodeDoesNotBelongToRegionException",
+                "message": "Zip code 9999 does not belong to region BE-BRU"
+            }
+        },
+        {
+            "id": "municipalities:region:mismatch-zero-zip",
+            "zip": 0,
+            "region": "BE-VAN",
+            "language": "fr",
+            "outcome": {
+                "ok": false,
+                "exception": "Optios\\BelgianRegionZip\\Exception\\ZipcodeDoesNotBelongToRegionException",
+                "message": "Zip code 0 does not belong to region BE-VAN"
+            }
+        },
+        {
+            "id": "municipalities:region-invalid:existing-zip",
+            "zip": 1000,
+            "region": "INVALID",
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": {
+                    "nl": [
+                        "Brussel"
+                    ],
+                    "fr": [
+                        "Bruxelles"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "municipalities:region-invalid:existing-zip-nl",
+            "zip": 8000,
+            "region": "BE-XXX",
+            "language": "nl",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Brugge",
+                    "Koolkerke"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:region-invalid:empty-region",
+            "zip": 1000,
+            "region": "",
+            "language": "fr",
+            "outcome": {
+                "ok": true,
+                "value": [
+                    "Bruxelles"
+                ]
+            }
+        },
+        {
+            "id": "municipalities:region-invalid:nonexistent-zip",
+            "zip": 9999,
+            "region": "INVALID",
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": null
+            }
+        },
+        {
+            "id": "municipalities:missing:zero",
+            "zip": 0,
+            "region": null,
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": null
+            }
+        },
+        {
+            "id": "municipalities:missing:below-range",
+            "zip": 999,
+            "region": null,
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": null
+            }
+        },
+        {
+            "id": "municipalities:missing:gap",
+            "zip": 1001,
+            "region": null,
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": null
+            }
+        },
+        {
+            "id": "municipalities:missing:above-range",
+            "zip": 9999,
+            "region": null,
+            "language": null,
+            "outcome": {
+                "ok": true,
+                "value": null
+            }
+        }
+    ]
+}

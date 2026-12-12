@@ -1,0 +1,10 @@
+{
+    "generator": "conformance/php/generate.php",
+    "php": "8.5.12",
+    "packages": {
+        "optiosteam/belgian-region-zip": "1.0.0"
+    },
+    "upstream_commit": "13b21328e5a90989c5239bf7e4204609c0b51d23",
+    "format_version": 1,
+    "cases": 1196
+}

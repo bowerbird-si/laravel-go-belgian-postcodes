@@ -1,0 +1,96 @@
+# The PHP parity contract for this port. Format: the kit's parity/README.md.
+# Validate with `scripts/kit parity validate`; the README's parity table is generated from it.
+schema = 1
+
+[upstream]
+package = "optiosteam/belgian-region-zip"
+version = "1.0.0"
+commit = "13b21328e5a90989c5239bf7e4204609c0b51d23"
+license = "MIT"
+url = "https://github.com/optiosteam/belgian-region-zip"
+
+[fixtures]
+# Shared fixtures owned by the Rust twin at v0.1.0. Synced with `scripts/kit parity sync`.
+count = 1196
+source = "github.com/bowerbird-si/laravel-rust-belgian-postcodes@5f7c2e6394ca6262e985f8fe065e0ee80f82202b:conformance/fixtures"
+path = "testdata/conformance"
+
+[parity]
+level = "partial"
+verified = 2026-12-12
+
+[[ability]]
+id = "regions.list"
+upstream = "BelgianRegionZipHelper::getRegions(): returns all 11 ISO 3166-2:BE subdivisions with en, nl and fr names in file order"
+status = "planned"
+core = true
+
+[[ability]]
+id = "zipcodes.by-region"
+upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode(string $regionIsoCode): returns ascending integer zip codes for a valid ISO 3166-2 code"
+status = "planned"
+core = true
+
+[[ability]]
+id = "zipcodes.by-region.case-insensitive"
+upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode: ASCII-uppercases $regionIsoCode before lookup"
+status = "planned"
+core = true
+
+[[ability]]
+id = "zipcodes.by-region.invalid"
+upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode: throws InvalidIso3166RegionCodeException with uppercased code for unknown or empty input"
+status = "planned"
+core = true
+
+[[ability]]
+id = "municipalities.by-zipcode"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode(int $zipCode, ?string $regionIsoCode = null, ?string $languageCode = null): returns ['nl' => [...], 'fr' => [...]] or null"
+status = "planned"
+core = true
+
+[[ability]]
+id = "municipalities.by-zipcode.language-nl"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, 'nl'): returns Dutch municipality names (case-insensitive language)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "municipalities.by-zipcode.language-fr"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, 'fr'): returns French municipality names (case-insensitive language)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "municipalities.by-zipcode.language-fallback"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, $other): unrecognized language falls back to both nl and fr"
+status = "planned"
+
+[[ability]]
+id = "municipalities.by-zipcode.region-filter"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $regionIsoCode, $lang): valid region ISO code (case-insensitive) restricts lookup"
+status = "planned"
+core = true
+
+[[ability]]
+id = "municipalities.by-zipcode.region-mismatch"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $regionIsoCode, $lang): throws ZipcodeDoesNotBelongToRegionException when valid region lacks $zipCode"
+status = "planned"
+core = true
+
+[[ability]]
+id = "municipalities.by-zipcode.region-invalid"
+upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $invalidRegion, $lang): unrecognized region ISO code falls back to scanning all regions"
+status = "planned"
+
+[[ability]]
+id = "data.regions"
+upstream = "src/Data/belgian_region_iso3166.json: 11 ISO 3166-2:BE subdivisions with en, nl and fr names"
+status = "planned"
+core = true
+
+[[ability]]
+id = "data.zipcodes"
+upstream = "src/Data/belgian_region_zipcode_mapping{,_nl,_fr}.json: 1,146 postcodes and 2,721 municipality entries per language matching upstream 1.0.0"
+status = "planned"
+core = true
