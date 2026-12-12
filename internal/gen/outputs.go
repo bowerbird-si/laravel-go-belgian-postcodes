@@ -84,9 +84,11 @@ func checkOutputs(dir string, outputs []output) error {
 
 // openOutput rejects non-local paths and symlinks, including links inside the module, and
 // returns an os.Root anchored to the validated parent directory together with the final file
-// name. Each opened component is checked with os.SameFile against its Lstat result to reject
-// in-module symlink swaps, and writes re-verify the parent path against the module root before
-// creating and renaming files.
+// name. This generator runs on a maintainer-controlled checkout: os.Root confines path
+// traversal and out-of-root symlinks to the module root, while pre/post Lstat and os.SameFile
+// checks reject in-module symlinks and parent directory moves before file creation and rename.
+// As documented by os.Root, a concurrent local process moving an already-open directory outside
+// the module after verification cannot be prevented from userspace.
 func openOutput(root *os.Root, name string, createParents bool) (preparedOutput, error) {
 	return openOutputWithHook(root, name, createParents, nil)
 }
@@ -135,11 +137,15 @@ func openOutputWithHook(root *os.Root, name string, createParents bool, beforeOp
 				return preparedOutput{}, err
 			}
 			openedInfo, err := next.Stat(".")
-			if err != nil || !os.SameFile(info, openedInfo) {
+			afterInfo, afterErr := cur.Lstat(part)
+			if err != nil || afterErr != nil || !afterInfo.IsDir() || !os.SameFile(info, openedInfo) || !os.SameFile(info, afterInfo) {
 				_ = next.Close()
 				closeCur()
 				if err != nil {
 					return preparedOutput{}, err
+				}
+				if afterErr != nil {
+					return preparedOutput{}, afterErr
 				}
 				return preparedOutput{}, fmt.Errorf("output parent %q changed during open (must be a directory without symlinks)", parentLabel)
 			}
@@ -200,10 +206,14 @@ func verifyAnchoredParent(p preparedOutput) error {
 			return err
 		}
 		openedInfo, err := next.Stat(".")
-		if err != nil || !os.SameFile(info, openedInfo) {
+		afterInfo, afterErr := cur.Lstat(part)
+		if err != nil || afterErr != nil || !afterInfo.IsDir() || !os.SameFile(info, openedInfo) || !os.SameFile(info, afterInfo) {
 			_ = next.Close()
 			if err != nil {
 				return err
+			}
+			if afterErr != nil {
+				return afterErr
 			}
 			return fmt.Errorf("output parent %q changed during verification (must be a directory without symlinks)", parentLabel)
 		}

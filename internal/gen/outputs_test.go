@@ -165,33 +165,42 @@ func TestOpenOutputRejectsParentSwapBetweenLstatAndOpenRoot(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX symlinks and directory rename")
 	}
-	moduleDir := t.TempDir()
-	decoyDir := filepath.Join(moduleDir, "decoy")
-	if err := os.Mkdir(decoyDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(moduleDir, "data"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	for _, tc := range []struct {
+		name       string
+		linkTarget string
+	}{
+		{"symlink to different directory", "decoy"},
+		{"symlink to same moved directory", "moved_data"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			moduleDir := t.TempDir()
+			if err := os.Mkdir(filepath.Join(moduleDir, "decoy"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(filepath.Join(moduleDir, "data"), 0o755); err != nil {
+				t.Fatal(err)
+			}
 
-	root, err := os.OpenRoot(moduleDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
+			root, err := os.OpenRoot(moduleDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
 
-	// Replace data with an in-module symlink between Lstat and OpenRoot.
-	p, err := openOutputWithHook(root, "data/generated.txt", true, func(string) {
-		if err := os.Rename(filepath.Join(moduleDir, "data"), filepath.Join(moduleDir, "moved_data")); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink("decoy", filepath.Join(moduleDir, "data")); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if err == nil || !strings.Contains(err.Error(), "without symlinks") {
-		p.close()
-		t.Fatalf("openOutputWithHook got (%+v, %v), want symlink/identity rejection", p, err)
+			// Replace data with an in-module symlink between Lstat and OpenRoot.
+			p, err := openOutputWithHook(root, "data/generated.txt", true, func(string) {
+				if err := os.Rename(filepath.Join(moduleDir, "data"), filepath.Join(moduleDir, "moved_data")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(tc.linkTarget, filepath.Join(moduleDir, "data")); err != nil {
+					t.Fatal(err)
+				}
+			})
+			if err == nil || !strings.Contains(err.Error(), "without symlinks") {
+				p.close()
+				t.Fatalf("openOutputWithHook got (%+v, %v), want symlink/identity rejection", p, err)
+			}
+		})
 	}
 }
 
