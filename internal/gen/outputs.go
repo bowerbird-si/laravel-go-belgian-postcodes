@@ -12,6 +12,8 @@ import (
 )
 
 type preparedOutput struct {
+	root       *os.Root
+	dir        string
 	parent     *os.Root
 	ownsParent bool
 	name       string
@@ -44,7 +46,7 @@ func writeOutputs(dir string, outputs []output) error {
 		prepared = append(prepared, p)
 	}
 	for i, out := range outputs {
-		if err := writeAtomic(prepared[i].parent, prepared[i].name, out.data); err != nil {
+		if err := writeAtomic(prepared[i], out.data); err != nil {
 			return fmt.Errorf("write %s: %w", out.path, err)
 		}
 	}
@@ -66,6 +68,9 @@ func checkOutputs(dir string, outputs []output) error {
 			continue
 		}
 		committed, err := p.parent.ReadFile(p.name)
+		if err == nil {
+			err = verifyAnchoredParent(p)
+		}
 		p.close()
 		switch {
 		case err != nil:
@@ -78,9 +83,15 @@ func checkOutputs(dir string, outputs []output) error {
 }
 
 // openOutput rejects non-local paths and symlinks, including links inside the module, and
-// returns an os.Root anchored directly to the validated parent directory together with the
-// final file name so later writes, renames, and cleanups do not re-resolve parent directories.
+// returns an os.Root anchored to the validated parent directory together with the final file
+// name. Each opened component is checked with os.SameFile against its Lstat result to reject
+// in-module symlink swaps, and writes re-verify the parent path against the module root before
+// creating and renaming files.
 func openOutput(root *os.Root, name string, createParents bool) (preparedOutput, error) {
+	return openOutputWithHook(root, name, createParents, nil)
+}
+
+func openOutputWithHook(root *os.Root, name string, createParents bool, beforeOpen func(part string)) (preparedOutput, error) {
 	path, err := filepath.Localize(name)
 	if err != nil || path == "." {
 		return preparedOutput{}, fmt.Errorf("invalid output path %q", name)
@@ -115,11 +126,24 @@ func openOutput(root *os.Root, name string, createParents bool) (preparedOutput,
 				closeCur()
 				return preparedOutput{}, fmt.Errorf("output parent %q must be a directory without symlinks", parentLabel)
 			}
+			if beforeOpen != nil {
+				beforeOpen(parentLabel)
+			}
 			next, err := cur.OpenRoot(part)
-			closeCur()
 			if err != nil {
+				closeCur()
 				return preparedOutput{}, err
 			}
+			openedInfo, err := next.Stat(".")
+			if err != nil || !os.SameFile(info, openedInfo) {
+				_ = next.Close()
+				closeCur()
+				if err != nil {
+					return preparedOutput{}, err
+				}
+				return preparedOutput{}, fmt.Errorf("output parent %q changed during open (must be a directory without symlinks)", parentLabel)
+			}
+			closeCur()
 			cur = next
 			ownsCur = true
 		}
@@ -129,7 +153,7 @@ func openOutput(root *os.Root, name string, createParents bool) (preparedOutput,
 	info, err := cur.Lstat(base)
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && createParents:
-		return preparedOutput{parent: cur, ownsParent: ownsCur, name: base}, nil
+		return preparedOutput{root: root, dir: dirPart, parent: cur, ownsParent: ownsCur, name: base}, nil
 	case err != nil:
 		closeCur()
 		return preparedOutput{}, err
@@ -137,21 +161,85 @@ func openOutput(root *os.Root, name string, createParents bool) (preparedOutput,
 		closeCur()
 		return preparedOutput{}, fmt.Errorf("output target %q must be a regular file without symlinks", path)
 	default:
-		return preparedOutput{parent: cur, ownsParent: ownsCur, name: base}, nil
+		return preparedOutput{root: root, dir: dirPart, parent: cur, ownsParent: ownsCur, name: base}, nil
 	}
 }
 
-// writeAtomic writes data to a temporary file inside parent and renames it to name.
-// Rename is atomic on Unix platforms; callers must pass a single-component base name.
-func writeAtomic(parent *os.Root, name string, data []byte) (err error) {
+// verifyAnchoredParent confirms that p.dir inside p.root still resolves without symlinks to the
+// exact directory currently open as p.parent, rejecting both in-module symlink swaps and moves
+// out of the module directory.
+func verifyAnchoredParent(p preparedOutput) error {
+	if p.dir == "." {
+		return nil
+	}
+	parentInfo, err := p.parent.Stat(".")
+	if err != nil {
+		return err
+	}
+	cur := p.root
+	ownsCur := false
+	closeCur := func() {
+		if ownsCur && cur != nil {
+			_ = cur.Close()
+		}
+	}
+	defer closeCur()
+
+	parentLabel := "."
+	for part := range strings.SplitSeq(p.dir, string(filepath.Separator)) {
+		parentLabel = filepath.Join(parentLabel, part)
+		info, err := cur.Lstat(part)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("output parent %q must be a directory without symlinks", parentLabel)
+		}
+		next, err := cur.OpenRoot(part)
+		if err != nil {
+			return err
+		}
+		openedInfo, err := next.Stat(".")
+		if err != nil || !os.SameFile(info, openedInfo) {
+			_ = next.Close()
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("output parent %q changed during verification (must be a directory without symlinks)", parentLabel)
+		}
+		closeCur()
+		cur = next
+		ownsCur = true
+	}
+	curInfo, err := cur.Stat(".")
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(parentInfo, curInfo) {
+		return fmt.Errorf("output parent %q no longer matches the validated module directory", p.dir)
+	}
+	return nil
+}
+
+// writeAtomic writes data to a temporary file inside p.parent and renames it to p.name.
+// Rename is atomic on Unix platforms; the parent path is re-verified against p.root before
+// creating the temp file and before renaming, and cleanup stays anchored to p.parent.
+func writeAtomic(p preparedOutput, data []byte) error {
+	return writeAtomicWithHook(p, data, nil)
+}
+
+func writeAtomicWithHook(p preparedOutput, data []byte, beforeRename func()) (err error) {
+	if err := verifyAnchoredParent(p); err != nil {
+		return err
+	}
 	temp := ".gen-" + rand.Text()
-	f, err := parent.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := p.parent.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
 	defer func() {
 		if err != nil {
-			if cleanupErr := parent.Remove(temp); cleanupErr != nil && !errors.Is(cleanupErr, fs.ErrNotExist) {
+			if cleanupErr := p.parent.Remove(temp); cleanupErr != nil && !errors.Is(cleanupErr, fs.ErrNotExist) {
 				err = errors.Join(err, cleanupErr)
 			}
 		}
@@ -161,7 +249,13 @@ func writeAtomic(parent *os.Root, name string, data []byte) (err error) {
 	if err := errors.Join(writeErr, f.Close()); err != nil {
 		return err
 	}
-	return parent.Rename(temp, name)
+	if beforeRename != nil {
+		beforeRename()
+	}
+	if err := verifyAnchoredParent(p); err != nil {
+		return err
+	}
+	return p.parent.Rename(temp, p.name)
 }
 
 func writeGeneratedFile(f *os.File, data []byte) error {
