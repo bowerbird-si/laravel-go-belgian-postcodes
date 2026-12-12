@@ -16,81 +16,150 @@ source = "github.com/bowerbird-si/laravel-rust-belgian-postcodes@5f7c2e6394ca626
 path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-12
 
 [[ability]]
 id = "regions.list"
 upstream = "BelgianRegionZipHelper::getRegions(): returns all 11 ISO 3166-2:BE subdivisions with en, nl and fr names in file order"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestRegionsListMatchesPHPFixture",
+    "testdata/conformance/regions.json#regions:list",
+]
 
 [[ability]]
 id = "zipcodes.by-region"
 upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode(string $regionIsoCode): returns ascending integer zip codes for a valid ISO 3166-2 code"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestZipCodesByRegionMatchPHPFixtures",
+    "testdata/conformance/zipcodes.json#zipcodes:region:BE-BRU",
+    "testdata/conformance/zipcodes.json#zipcodes:region:BE-VWV",
+]
 
 [[ability]]
 id = "zipcodes.by-region.case-insensitive"
 upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode: ASCII-uppercases $regionIsoCode before lookup"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestZipCodesByRegionMatchPHPFixtures",
+    "testdata/conformance/zipcodes.json#zipcodes:case:lower-be-bru",
+    "testdata/conformance/zipcodes.json#zipcodes:case:mixed-be-vwv",
+]
 
 [[ability]]
 id = "zipcodes.by-region.invalid"
 upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode: throws InvalidIso3166RegionCodeException with uppercased code for unknown or empty input"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestZipCodesByRegionMatchPHPFixtures",
+    "testdata/conformance/zipcodes.json#zipcodes:invalid:unknown",
+    "testdata/conformance/zipcodes.json#zipcodes:invalid:lower-unknown",
+    "testdata/conformance/zipcodes.json#zipcodes:invalid:empty",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode(int $zipCode, ?string $regionIsoCode = null, ?string $languageCode = null): returns ['nl' => [...], 'fr' => [...]] or null"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities.jsonl#municipalities:zip:1000",
+    "testdata/conformance/municipalities_edges.json#municipalities:missing:above-range",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode.language-nl"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, 'nl'): returns Dutch municipality names (case-insensitive language)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:nl-lower",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:nl-upper",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode.language-fr"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, 'fr'): returns French municipality names (case-insensitive language)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:fr-lower",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:fr-upper",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode.language-fallback"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, $other): unrecognized language falls back to both nl and fr"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:fallback-en",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:fallback-empty",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode.region-filter"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $regionIsoCode, $lang): valid region ISO code (case-insensitive) restricts lookup"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities_edges.json#municipalities:region:match-exact",
+    "testdata/conformance/municipalities_edges.json#municipalities:region:match-mixed-case",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode.region-mismatch"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $regionIsoCode, $lang): throws ZipcodeDoesNotBelongToRegionException when valid region lacks $zipCode"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities_edges.json#municipalities:region:mismatch-other-region",
+    "testdata/conformance/municipalities_edges.json#municipalities:region:mismatch-nonexistent-zip",
+]
 
 [[ability]]
 id = "municipalities.by-zipcode.region-invalid"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $invalidRegion, $lang): unrecognized region ISO code falls back to scanning all regions"
-status = "planned"
+status = "covered"
+tests = [
+    "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "testdata/conformance/municipalities_edges.json#municipalities:region-invalid:existing-zip",
+    "testdata/conformance/municipalities_edges.json#municipalities:region-invalid:nonexistent-zip",
+]
 
 [[ability]]
 id = "data.regions"
 upstream = "src/Data/belgian_region_iso3166.json: 11 ISO 3166-2:BE subdivisions with en, nl and fr names"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestRegionsListMatchesPHPFixture",
+    "provenance_test.go::TestProvenanceMatchesGeneratedDataAndManifest",
+    "testdata/conformance/regions.json#regions:list",
+]
 
 [[ability]]
 id = "data.zipcodes"
 upstream = "src/Data/belgian_region_zipcode_mapping{,_nl,_fr}.json: 1,146 postcodes and 2,721 municipality entries per language matching upstream 1.0.0"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "provenance_test.go::TestProvenanceMatchesGeneratedDataAndManifest",
+    "testdata/conformance/municipalities.jsonl#municipalities:zip:1000",
+    "testdata/conformance/municipalities_edges.json#municipalities:lang:mojibake-nl",
+]
