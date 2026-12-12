@@ -26,6 +26,7 @@ status = "covered"
 core = true
 tests = [
     "conformance_test.go::TestRegionsListMatchesPHPFixture",
+    "laravelbelgianpostcodes/laravel_test.go::TestAdapterHelpersMatchPHPFixtures",
     "testdata/conformance/regions.json#regions:list",
 ]
 
@@ -36,6 +37,7 @@ status = "covered"
 core = true
 tests = [
     "conformance_test.go::TestZipCodesByRegionMatchPHPFixtures",
+    "laravelbelgianpostcodes/laravel_test.go::TestAdapterHelpersMatchPHPFixtures",
     "testdata/conformance/zipcodes.json#zipcodes:region:BE-BRU",
     "testdata/conformance/zipcodes.json#zipcodes:region:BE-VWV",
 ]
@@ -71,6 +73,7 @@ core = true
 tests = [
     "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
     "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
+    "laravelbelgianpostcodes/laravel_test.go::TestAdapterHelpersMatchPHPFixtures",
     "testdata/conformance/municipalities.jsonl#municipalities:zip:1000",
     "testdata/conformance/municipalities_edges.json#municipalities:missing:above-range",
 ]

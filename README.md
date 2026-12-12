@@ -60,11 +60,11 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-belgian-postcodes/blo
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-belgian-postcodes` | none | — | — | 1.27 |
+| `github.com/bowerbird-si/laravel-go-belgian-postcodes` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-21 tests · 1,196 PHP fixtures (counted by `kit readme`)
+26 tests · 1,196 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
