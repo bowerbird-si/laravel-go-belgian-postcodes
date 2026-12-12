@@ -12,8 +12,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 - Read generator inputs from local Git objects in a full clone and verify the upstream MIT
   licence against its reviewed SHA-256 digest.
-- Reject symlinked and out-of-module generator output paths, and replace generated files by
-  atomic rename.
+- Reject symlinked and out-of-module generator output paths, and replace generated files via
+  same-directory temporary file and rename (atomic on Unix).
 
 ### Changed
 

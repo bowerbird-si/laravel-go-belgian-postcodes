@@ -192,7 +192,7 @@ The `laravelbelgianpostcodes` adapter requires a 64-bit target because
 `go.laravel.com@v0.3.0/pagination` uses a `maxPage` constant that overflows a 32-bit `int`.
 
 <!-- kit:counts -->
-40 tests · 1,196 PHP fixtures (counted by `kit readme`)
+41 tests · 1,196 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

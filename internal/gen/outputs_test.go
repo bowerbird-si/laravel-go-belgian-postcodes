@@ -160,3 +160,65 @@ func TestWriteAtomicRemovesTempOnRenameFailure(t *testing.T) {
 		t.Fatalf("destination directory entries = %v, error %v, want only the original directory", entries, err)
 	}
 }
+
+func TestWriteAnchoredToValidatedParentAfterSwap(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX directory rename while handle open and symlinks")
+	}
+	moduleDir := t.TempDir()
+	decoyDir := filepath.Join(moduleDir, "decoy")
+	if err := os.Mkdir(decoyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	root, err := os.OpenRoot(moduleDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+
+	// Validate and open the parent handle for data/generated.txt.
+	prepared, err := openOutput(root, "data/generated.txt", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer prepared.close()
+
+	// Swap data to an in-module symlink pointing at decoy between validation and write.
+	origMoved := filepath.Join(moduleDir, "moved_data")
+	if err := os.Rename(filepath.Join(moduleDir, "data"), origMoved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("decoy", filepath.Join(moduleDir, "data")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writeAtomic(prepared.parent, prepared.name, []byte("anchored")); err != nil {
+		t.Fatalf("writeAtomic on anchored parent failed: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(decoyDir, "generated.txt")); !os.IsNotExist(err) {
+		t.Fatalf("write followed swapped symlink into decoy: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(origMoved, "generated.txt")); err != nil || string(got) != "anchored" {
+		t.Fatalf("anchored directory file = (%q, %v), want anchored", got, err)
+	}
+
+	// Verify cleanup also stays anchored to the validated parent if rename fails after a parent swap.
+	if err := os.Mkdir(filepath.Join(origMoved, "blocked"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeAtomic(prepared.parent, "blocked", []byte("fail")); err == nil {
+		t.Fatal("writeAtomic succeeded over directory destination")
+	}
+	for _, checkDir := range []string{origMoved, decoyDir} {
+		entries, err := os.ReadDir(checkDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".gen-") {
+				t.Errorf("leftover temp file %q in %s after failed write", e.Name(), checkDir)
+			}
+		}
+	}
+}
