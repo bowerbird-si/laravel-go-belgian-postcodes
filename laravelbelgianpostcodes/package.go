@@ -109,7 +109,7 @@ func (*BelgianPostcodes) PostcodesByMunicipality(name string) []belgianpostcodes
 	return belgianpostcodes.PostcodesByMunicipality(name)
 }
 
-// AllPostcodes returns all 1,146 Belgian postcodes in ascending ZipCode order.
+// AllPostcodes returns all 1,149 Belgian postcodes in ascending ZipCode order.
 func (*BelgianPostcodes) AllPostcodes() []belgianpostcodes.Postcode {
 	return belgianpostcodes.AllPostcodes()
 }
@@ -190,7 +190,7 @@ func PostcodesByMunicipality(ctx context.Context, name string) []belgianpostcode
 	return From(ctx).PostcodesByMunicipality(name)
 }
 
-// AllPostcodes returns all 1,146 Belgian postcodes through the application service.
+// AllPostcodes returns all 1,149 Belgian postcodes through the application service.
 func AllPostcodes(ctx context.Context) []belgianpostcodes.Postcode {
 	return From(ctx).AllPostcodes()
 }

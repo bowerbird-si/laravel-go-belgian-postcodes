@@ -4,8 +4,8 @@ Thank you for helping. Every kind of contribution is welcome: bug reports, repro
 parity cases, docs and typo fixes, and new features. Small pull requests are fine.
 
 The general guide is the kit's
-[CONTRIBUTING.md](https://github.com/bowerbird-si/package-kit/blob/2a186f65d569102ea4a8517762e17933a5cb3031/CONTRIBUTING.md), and the rules
-are the [package standards](https://github.com/bowerbird-si/package-kit/blob/2a186f65d569102ea4a8517762e17933a5cb3031/STANDARDS.md). This
+[CONTRIBUTING.md](https://github.com/bowerbird-si/package-kit/blob/8b416dfc6a2a946a566c0adb7120f54e441435e9/CONTRIBUTING.md), and the rules
+are the [package standards](https://github.com/bowerbird-si/package-kit/blob/8b416dfc6a2a946a566c0adb7120f54e441435e9/STANDARDS.md). This
 page adds what is specific to this package.
 
 ## AI-assisted contributions
@@ -37,16 +37,16 @@ Never edit generated fixtures by hand. See [conformance/README.md](conformance/R
 
 ## Regenerate the postcode tables
 
-Use a maintainer-created full clone of `optiosteam/belgian-region-zip` and check out the commit
-pinned in `parity.toml`. Run the following command from the module root.
+Download the [Statbel workbook valid from 1 January 2025](https://statbel.fgov.be/sites/default/files/Over_Statbel_FR/Nomenclaturen/Conversion%20Postal%20code_Refnis%20code_va01012025.xlsx)
+and run this command from the module root:
 
 ```sh
-BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen
+go run ./internal/gen -statbel /path/to/conversion_2025.xlsx
 ```
 
-The generator reads local Git objects and rejects shallow or partial clones. It checks the
-upstream `LICENSE` against the reviewed SHA-256 digest before reading the data. Add `-check`
-to compare the generated output with the existing files.
+You can also set `BELGIAN_POSTCODES_STATBEL` to the workbook path. The generator verifies
+the SHA-256 digests of the workbook and the committed PHP region-names fixture before parsing
+either input. Add `-check` to compare both generated files with the files on disk.
 
 ## Commits and pull requests
 

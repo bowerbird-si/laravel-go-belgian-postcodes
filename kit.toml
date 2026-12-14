@@ -2,14 +2,15 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.3.20"
-commit = "2a186f65d569102ea4a8517762e17933a5cb3031"
+version = "0.3.21"
+commit = "8b416dfc6a2a946a566c0adb7120f54e441435e9"
 
 [package]
 name = "laravel-go-belgian-postcodes"
 slug = "go-belgian-postcodes"
 language = "go"
 kind = "port"
+license = "MIT AND CC-BY-4.0"
 description = "Go port of optiosteam/belgian-region-zip: Belgian postcodes, municipalities, provinces and regions, for Laravel for Go and for programs without a framework."
 status = "alpha"                # pre-release until the first release, then alpha | beta | stable
 laravel = true

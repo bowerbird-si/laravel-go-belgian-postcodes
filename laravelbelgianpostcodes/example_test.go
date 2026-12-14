@@ -43,5 +43,5 @@ func Example() {
 	}
 	// Output:
 	// Flanders
-	// Brugge, Koolkerke
+	// Brugge
 }

@@ -1,19 +1,8 @@
-// Command gen builds the bundled Belgian postcode tables and provenance record of this module.
+// Command gen builds the Belgian postcode tables and provenance record from the
+// pinned Statbel workbook and the pinned PHP conformance fixture for region names.
 //
-// It reads the PHP package this module ports (optiosteam/belgian-region-zip 1.0.0, MIT) directly
-// from a maintainer-created full clone at its pinned commit. It verifies the commit, MIT licence
-// and parity.toml pin before writing these files.
-//
-//   - data_gen.go: static Go tables for all 11 ISO 3166-2:BE subdivisions, 1,146 postcodes,
-//     2,721 Dutch and 2,721 French municipality entries, and a precomputed normalized
-//     municipality lookup index;
-//   - data/PROVENANCE.json: pinned upstream metadata, SHA-256 digests of the four upstream JSON
-//     files and of data_gen.go, and dataset counts.
-//
-// Run it from the module root. The generator requires a full clone and reads local Git objects.
-//
-//	BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen
-//	BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen -check
+//	go run ./internal/gen -statbel /path/to/conversion_2025.xlsx
+//	go run ./internal/gen -statbel /path/to/conversion_2025.xlsx -check
 package main
 
 import (
@@ -21,50 +10,40 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"go/format"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
-
-type pin struct {
-	pkg           string
-	version       string
-	commit        string
-	license       string
-	url           string
-	licence       string
-	licenceSHA256 string
-}
-
-var upstream = pin{
-	pkg:     "optiosteam/belgian-region-zip",
-	version: "1.0.0",
-	commit:  "13b21328e5a90989c5239bf7e4204609c0b51d23",
-	license: "MIT",
-	url:     "https://github.com/optiosteam/belgian-region-zip",
-	licence: "LICENSE",
-	// SHA-256 of the reviewed LICENSE blob at the pinned commit.
-	licenceSHA256: "208cb87308a4a552afeda0dbd91db2b4b035ca366764a3bfbbae56163e78cc9b",
-}
 
 const (
 	generatedGoPath = "data_gen.go"
 	provenancePath  = "data/PROVENANCE.json"
+
+	statbelTitle         = "Conversion Postal code / REFNIS code"
+	statbelURL           = "https://statbel.fgov.be/sites/default/files/Over_Statbel_FR/Nomenclaturen/Conversion%20Postal%20code_Refnis%20code_va01012025.xlsx"
+	statbelEffectiveDate = "2025-01-01"
+	statbelLicense       = "CC-BY-4.0"
+	statbelAttribution   = "Source: Statbel"
+	statbelSHA256        = "4e412456b198cb928684d48c67e8cf70bd1180154227db3e79eb2001e6cf5574"
+
+	regionFixturePath   = "testdata/conformance/regions.json"
+	regionFixtureSHA256 = "312ed5151356f9aeffcd2d39930b9bd56286197f5d12f7a4ece621e5b5e2f5ad"
 )
 
-var sourceFiles = []string{
-	"belgian_region_iso3166.json",
-	"belgian_region_zipcode_mapping.json",
-	"belgian_region_zipcode_mapping_nl.json",
-	"belgian_region_zipcode_mapping_fr.json",
+var upstream = regionNamesSource{
+	Package: "optiosteam/belgian-region-zip",
+	Version: "1.0.0",
+	Commit:  "13b21328e5a90989c5239bf7e4204609c0b51d23",
+	License: "MIT",
+	URL:     "https://github.com/optiosteam/belgian-region-zip",
+	Path:    "src/Data/belgian_region_iso3166.json",
+	Fixture: regionFixturePath,
+	SHA256:  regionFixtureSHA256,
 }
 
 type isoMeta struct {
@@ -88,20 +67,20 @@ var isoMetadata = map[string]isoMeta{
 }
 
 func main() {
-	dir := flag.String("source", os.Getenv("BELGIAN_POSTCODES_SOURCE"), "Maintainer-created full clone of "+upstream.pkg+" "+upstream.version+" at its pinned commit (default: $BELGIAN_POSTCODES_SOURCE)")
+	workbook := flag.String("statbel", os.Getenv("BELGIAN_POSTCODES_STATBEL"), "Pinned Statbel XLSX (default: $BELGIAN_POSTCODES_STATBEL)")
 	check := flag.Bool("check", false, "compare the committed files with what gen would write, and write nothing")
 	flag.Parse()
-	if *dir == "" {
+	if *workbook == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*dir, *check); err != nil {
+	if err := run(*workbook, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "gen: "+err.Error())
 		os.Exit(1)
 	}
 }
 
-func run(dir string, check bool) error {
+func run(workbook string, check bool) error {
 	root, err := moduleRoot()
 	if err != nil {
 		return err
@@ -109,7 +88,7 @@ func run(dir string, check bool) error {
 	if err := verifyParityPin(root); err != nil {
 		return err
 	}
-	outputs, err := generate(dir)
+	outputs, err := generate(root, workbook)
 	if err != nil {
 		return err
 	}
@@ -155,10 +134,10 @@ func verifyParityPin(root string) error {
 	}
 	fields := parseTOMLSection(string(raw), "upstream")
 	checks := [][2]string{
-		{"package", upstream.pkg},
-		{"version", upstream.version},
-		{"commit", upstream.commit},
-		{"license", upstream.license},
+		{"package", upstream.Package},
+		{"version", upstream.Version},
+		{"commit", upstream.Commit},
+		{"license", upstream.License},
 	}
 	for _, pair := range checks {
 		if got := fields[pair[0]]; got != pair[1] {
@@ -228,22 +207,31 @@ type indexRow struct {
 }
 
 type dataset struct {
-	regions      []regionRow
-	regionZips   []regionZipsRow
-	postcodes    []postcodeRow
-	munIndex     []indexRow
-	sourceHashes map[string]string
+	regions        []regionRow
+	regionZips     []regionZipsRow
+	postcodes      []postcodeRow
+	munIndex       []indexRow
+	municipalities int
 }
 
-func generate(dir string) ([]output, error) {
-	src, err := verify(dir)
+func generate(root, workbook string) ([]output, error) {
+	raw, err := readPinned(workbook, statbelSHA256)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLicence(src); err != nil {
+	rows, err := parseStatbelWorkbook(raw)
+	if err != nil {
 		return nil, err
 	}
-	ds, err := loadDataset(src)
+	regionFixture, err := readPinned(filepath.Join(root, regionFixturePath), regionFixtureSHA256)
+	if err != nil {
+		return nil, err
+	}
+	regions, err := parseRegions(regionFixture)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", regionFixturePath, err)
+	}
+	ds, err := buildDataset(regions, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -261,318 +249,100 @@ func generate(dir string) ([]output, error) {
 	}, nil
 }
 
-type source struct {
-	dir    string
-	commit string
-}
-
-func verify(dir string) (source, error) {
-	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
-		return source{}, fmt.Errorf("%s is not a Git checkout: gen reads %s's files from the pinned commit's objects", dir, upstream.pkg)
-	}
-	src := source{dir: dir}
-	if err := src.verifyFullClone(); err != nil {
-		return source{}, err
-	}
-	head, err := src.git("rev-parse", "--verify", "HEAD^{commit}")
-	if err != nil {
-		return source{}, fmt.Errorf("git rev-parse HEAD in %s: %w", dir, err)
-	}
-	if h := strings.TrimSpace(string(head)); h != upstream.commit {
-		return source{}, fmt.Errorf("%s is at commit %s, but the pinned %s %s is %s", dir, h, upstream.pkg, upstream.version, upstream.commit)
-	}
-	src.commit = upstream.commit
-	return src, nil
-}
-
-func (s source) verifyFullClone() error {
-	// Git config exits 1 when no keys match. Reject partial-clone settings
-	// before requesting any objects, including on Git versions without GIT_NO_LAZY_FETCH.
-	_, err := s.git("config", "--includes", "--get-regexp", `^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$`)
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		return fmt.Errorf("%s has partial-clone or promisor settings. Use a maintainer-created full clone", s.dir)
-	case !errors.As(err, &exit) || exit.ExitCode() != 1 || len(exit.Stderr) != 0:
-		return fmt.Errorf("inspect Git clone configuration in %s: %w", s.dir, err)
-	}
-
-	shallow, err := s.git("rev-parse", "--is-shallow-repository")
-	if err != nil {
-		return fmt.Errorf("check whether %s is shallow: %w", s.dir, err)
-	}
-	if strings.TrimSpace(string(shallow)) != "false" {
-		return fmt.Errorf("%s is shallow. Use a maintainer-created full clone", s.dir)
-	}
-	return nil
-}
-
-func checkLicence(src source) error {
-	licence, err := src.readFile(upstream.licence)
-	if err != nil {
-		return fmt.Errorf("%s of %s: %w", upstream.licence, upstream.pkg, err)
-	}
-	if got := sha256Hex(licence); got != upstream.licenceSHA256 {
-		return fmt.Errorf("%s of %s at %s has SHA-256 %s, want %s. Review the upstream licence before updating the digest",
-			upstream.licence, upstream.pkg, src.commit, got, upstream.licenceSHA256)
-	}
-	return nil
-}
-
-func (s source) git(args ...string) ([]byte, error) {
-	cmd := exec.Command("git", append([]string{"--no-replace-objects", "-C", s.dir}, args...)...)
-	cmd.Env = gitEnv()
-	return cmd.Output()
-}
-
-func gitEnv() []string {
-	env := make([]string, 0, len(os.Environ())+5)
-	for _, v := range os.Environ() {
-		if !strings.HasPrefix(v, "GIT_") {
-			env = append(env, v)
-		}
-	}
-	// Deny all transport protocols as a fallback for older Git versions.
-	return append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
-		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=")
-}
-
-func (s source) readFile(path string) ([]byte, error) {
-	out, err := s.git("cat-file", "blob", s.commit+":"+path)
-	if err != nil {
-		return nil, fmt.Errorf("read Git blob %s:%s: %w", s.commit, path, err)
-	}
-	return out, nil
-}
-
-type kv struct {
-	key string
-	raw json.RawMessage
-}
-
-func decodeOrderedObject(raw []byte) ([]kv, error) {
-	if !utf8.Valid(raw) {
-		return nil, fmt.Errorf("not valid UTF-8")
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	tok, err := dec.Token()
+func readPinned(path, want string) ([]byte, error) {
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	if tok != json.Delim('{') {
-		return nil, fmt.Errorf("expected JSON object")
+	if got := sha256Hex(raw); got != want {
+		return nil, fmt.Errorf("%s has SHA-256 %s, want %s", path, got, want)
 	}
-	var pairs []kv
-	seen := make(map[string]struct{})
-	for dec.More() {
-		kTok, err := dec.Token()
-		if err != nil {
-			return nil, err
-		}
-		key, ok := kTok.(string)
-		if !ok {
-			return nil, fmt.Errorf("expected string key")
-		}
-		if _, dup := seen[key]; dup {
-			return nil, fmt.Errorf("duplicate key %q", key)
-		}
-		seen[key] = struct{}{}
-		var val json.RawMessage
-		if err := dec.Decode(&val); err != nil {
-			return nil, fmt.Errorf("key %q: %w", key, err)
-		}
-		pairs = append(pairs, kv{key: key, raw: val})
-	}
-	if _, err := dec.Token(); err != nil {
-		return nil, err
-	}
-	if dec.More() {
-		return nil, fmt.Errorf("trailing JSON data")
-	}
-	return pairs, nil
+	return raw, nil
 }
 
-func decodeStringSlice(raw json.RawMessage) ([]string, error) {
-	var items []string
-	if err := json.Unmarshal(raw, &items); err != nil {
+func parseRegions(raw []byte) ([]regionRow, error) {
+	var fixture struct {
+		Cases []struct {
+			ID    string              `json:"id"`
+			Value [][]json.RawMessage `json:"value"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil {
 		return nil, err
 	}
-	if len(items) == 0 {
-		return nil, fmt.Errorf("empty municipality list")
+	if len(fixture.Cases) != 1 || fixture.Cases[0].ID != "regions:list" {
+		return nil, fmt.Errorf("expected exactly one regions:list case")
 	}
-	for _, s := range items {
-		if strings.TrimSpace(s) == "" {
-			return nil, fmt.Errorf("blank municipality name %q", s)
+	pairs := fixture.Cases[0].Value
+	if len(pairs) != len(isoMetadata) {
+		return nil, fmt.Errorf("got %d ISO subdivisions, want %d", len(pairs), len(isoMetadata))
+	}
+	regions := make([]regionRow, 0, len(pairs))
+	seen := make(map[string]bool)
+	for _, pair := range pairs {
+		var code string
+		var names struct{ En, Nl, Fr string }
+		if len(pair) != 2 || json.Unmarshal(pair[0], &code) != nil ||
+			json.Unmarshal(pair[1], &names) != nil || names.En == "" || names.Nl == "" || names.Fr == "" {
+			return nil, fmt.Errorf("invalid region fixture entry: %s", pair)
 		}
+		if _, ok := isoMetadata[code]; !ok || seen[code] {
+			return nil, fmt.Errorf("unexpected or repeated ISO subdivision %q", code)
+		}
+		seen[code] = true
+		regions = append(regions, regionRow{code: code, en: names.En, nl: names.Nl, fr: names.Fr})
 	}
-	return items, nil
+	return regions, nil
 }
 
-func loadDataset(src source) (dataset, error) {
-	rawFiles := make(map[string][]byte, len(sourceFiles))
-	hashes := make(map[string]string, len(sourceFiles))
-	for _, name := range sourceFiles {
-		b, err := src.readFile("src/Data/" + name)
+func buildDataset(regions []regionRow, rows []statbelRow) (dataset, error) {
+	slices.SortFunc(rows, func(a, b statbelRow) int {
+		if a.postcode != b.postcode {
+			return a.postcode - b.postcode
+		}
+		return a.refnis - b.refnis
+	})
+
+	var postcodes []postcodeRow
+	zipsByRegion := make(map[string][]int)
+	municipalities := make(map[int][2]string)
+	for i, row := range rows {
+		iso, err := isoForREFNIS(row.refnis)
 		if err != nil {
 			return dataset{}, err
 		}
-		rawFiles[name] = b
-		hashes[name] = sha256Hex(b)
-	}
-
-	isoPairs, err := decodeOrderedObject(rawFiles["belgian_region_iso3166.json"])
-	if err != nil {
-		return dataset{}, fmt.Errorf("belgian_region_iso3166.json: %w", err)
-	}
-	bothPairs, err := decodeOrderedObject(rawFiles["belgian_region_zipcode_mapping.json"])
-	if err != nil {
-		return dataset{}, fmt.Errorf("belgian_region_zipcode_mapping.json: %w", err)
-	}
-	nlPairs, err := decodeOrderedObject(rawFiles["belgian_region_zipcode_mapping_nl.json"])
-	if err != nil {
-		return dataset{}, fmt.Errorf("belgian_region_zipcode_mapping_nl.json: %w", err)
-	}
-	frPairs, err := decodeOrderedObject(rawFiles["belgian_region_zipcode_mapping_fr.json"])
-	if err != nil {
-		return dataset{}, fmt.Errorf("belgian_region_zipcode_mapping_fr.json: %w", err)
-	}
-
-	isoKeys := keysOf(isoPairs)
-	if !slices.Equal(isoKeys, keysOf(bothPairs)) || !slices.Equal(isoKeys, keysOf(nlPairs)) || !slices.Equal(isoKeys, keysOf(frPairs)) {
-		return dataset{}, fmt.Errorf("region ISO key lists or order differ across upstream data files")
-	}
-	if len(isoKeys) != len(isoMetadata) {
-		return dataset{}, fmt.Errorf("got %d region ISO keys, want %d", len(isoKeys), len(isoMetadata))
-	}
-	for _, code := range isoKeys {
-		if _, ok := isoMetadata[code]; !ok {
-			return dataset{}, fmt.Errorf("unexpected region ISO key %q", code)
+		names := [2]string{row.nl, row.fr}
+		if previous, ok := municipalities[row.refnis]; ok && previous != names {
+			return dataset{}, fmt.Errorf("conflicting names for REFNIS %d", row.refnis)
 		}
+		municipalities[row.refnis] = names
+
+		if i == 0 || row.postcode != rows[i-1].postcode {
+			postcodes = append(postcodes, postcodeRow{zipCode: row.postcode, isoCode: iso})
+			zipsByRegion[iso] = append(zipsByRegion[iso], row.postcode)
+		} else if row.refnis == rows[i-1].refnis {
+			return dataset{}, fmt.Errorf("duplicate postcode %d and REFNIS %d", row.postcode, row.refnis)
+		}
+		pc := &postcodes[len(postcodes)-1]
+		if pc.isoCode != iso {
+			return dataset{}, fmt.Errorf("postcode %d spans subdivisions %s and %s", row.postcode, pc.isoCode, iso)
+		}
+		pc.nl = append(pc.nl, row.nl)
+		pc.fr = append(pc.fr, row.fr)
 	}
 
-	regions := make([]regionRow, 0, len(isoPairs))
-	for _, pair := range isoPairs {
-		namePairs, err := decodeOrderedObject(pair.raw)
-		if err != nil {
-			return dataset{}, fmt.Errorf("region %s: %w", pair.key, err)
-		}
-		names := make(map[string]string, len(namePairs))
-		for _, np := range namePairs {
-			var s string
-			if err := json.Unmarshal(np.raw, &s); err != nil || s == "" {
-				return dataset{}, fmt.Errorf("region %s.%s is not a non-empty string", pair.key, np.key)
-			}
-			names[np.key] = s
-		}
-		if len(names) != 3 || names["en"] == "" || names["nl"] == "" || names["fr"] == "" {
-			return dataset{}, fmt.Errorf("region %s must have exactly en, nl, fr names", pair.key)
-		}
-		regions = append(regions, regionRow{
-			code: pair.key,
-			en:   names["en"],
-			nl:   names["nl"],
-			fr:   names["fr"],
-		})
+	regionZips := make([]regionZipsRow, 0, len(regions))
+	for _, region := range regions {
+		regionZips = append(regionZips, regionZipsRow{code: region.code, zips: zipsByRegion[region.code]})
 	}
 
-	bothByRegion := pairsToMap(bothPairs)
-	nlByRegion := pairsToMap(nlPairs)
-	frByRegion := pairsToMap(frPairs)
-
-	regionZips := make([]regionZipsRow, 0, len(isoKeys))
-	var postcodes []postcodeRow
-	seenZips := make(map[int]struct{})
-
-	for _, code := range isoKeys {
-		zBoth, err := decodeOrderedObject(bothByRegion[code])
-		if err != nil {
-			return dataset{}, fmt.Errorf("mapping %s: %w", code, err)
-		}
-		zNL, err := decodeOrderedObject(nlByRegion[code])
-		if err != nil {
-			return dataset{}, fmt.Errorf("mapping_nl %s: %w", code, err)
-		}
-		zFR, err := decodeOrderedObject(frByRegion[code])
-		if err != nil {
-			return dataset{}, fmt.Errorf("mapping_fr %s: %w", code, err)
-		}
-		kBoth, kNL, kFR := keysOf(zBoth), keysOf(zNL), keysOf(zFR)
-		if !slices.Equal(kBoth, kNL) || !slices.Equal(kBoth, kFR) {
-			return dataset{}, fmt.Errorf("postcode keys or order differ for %s", code)
-		}
-
-		intZips := make([]int, 0, len(zNL))
-		for i := range zNL {
-			zStr := zNL[i].key
-			zNum, err := strconv.Atoi(zStr)
-			if err != nil || zNum < 0 || strconv.Itoa(zNum) != zStr {
-				return dataset{}, fmt.Errorf("non-canonical postcode key %q in %s", zStr, code)
-			}
-			if _, dup := seenZips[zNum]; dup {
-				return dataset{}, fmt.Errorf("duplicate postcode %d", zNum)
-			}
-			seenZips[zNum] = struct{}{}
-			if len(intZips) > 0 && zNum <= intZips[len(intZips)-1] {
-				return dataset{}, fmt.Errorf("postcodes for %s are not strictly ascending at %d", code, zNum)
-			}
-			intZips = append(intZips, zNum)
-
-			nlNames, err := decodeStringSlice(zNL[i].raw)
-			if err != nil {
-				return dataset{}, fmt.Errorf("%s %d nl: %w", code, zNum, err)
-			}
-			frNames, err := decodeStringSlice(zFR[i].raw)
-			if err != nil {
-				return dataset{}, fmt.Errorf("%s %d fr: %w", code, zNum, err)
-			}
-
-			bothObj, err := decodeOrderedObject(zBoth[i].raw)
-			if err != nil {
-				return dataset{}, fmt.Errorf("%s %d both: %w", code, zNum, err)
-			}
-			bothMap := pairsToMap(bothObj)
-			if len(bothMap) != 2 {
-				return dataset{}, fmt.Errorf("%s %d combined mapping must have exactly nl and fr", code, zNum)
-			}
-			bothNL, err := decodeStringSlice(bothMap["nl"])
-			if err != nil {
-				return dataset{}, fmt.Errorf("%s %d both.nl: %w", code, zNum, err)
-			}
-			bothFR, err := decodeStringSlice(bothMap["fr"])
-			if err != nil {
-				return dataset{}, fmt.Errorf("%s %d both.fr: %w", code, zNum, err)
-			}
-			if !slices.Equal(bothNL, nlNames) || !slices.Equal(bothFR, frNames) {
-				return dataset{}, fmt.Errorf("combined mapping mismatch for %s %d", code, zNum)
-			}
-
-			postcodes = append(postcodes, postcodeRow{
-				zipCode: zNum,
-				isoCode: code,
-				nl:      nlNames,
-				fr:      frNames,
-			})
-		}
-
-		regionZips = append(regionZips, regionZipsRow{code: code, zips: intZips})
-	}
-
-	slices.SortFunc(postcodes, func(a, b postcodeRow) int {
-		return a.zipCode - b.zipCode
-	})
-
-	// Build precomputed normalized municipality index for O(log n) reverse lookups.
-	// Keys use strings.ToLower(strings.TrimSpace(name)) so every stored name (including
-	// upstream trailing U+00A0 in postcode 5541) round-trips without scanning all 5,442 strings.
+	// Index both languages once per postcode, in ascending postcode order.
 	byNorm := make(map[string][]int)
 	for idx, pc := range postcodes {
 		seenForPostcode := make(map[string]struct{})
 		for _, list := range [][]string{pc.nl, pc.fr} {
 			for _, name := range list {
 				norm := strings.ToLower(strings.TrimSpace(name))
-				if norm == "" {
-					return dataset{}, fmt.Errorf("postcode %d has municipality name %q that normalizes to empty", pc.zipCode, name)
-				}
 				if _, already := seenForPostcode[norm]; already {
 					continue
 				}
@@ -590,36 +360,20 @@ func loadDataset(src source) (dataset, error) {
 	})
 
 	return dataset{
-		regions:      regions,
-		regionZips:   regionZips,
-		postcodes:    postcodes,
-		munIndex:     munIndex,
-		sourceHashes: hashes,
+		regions:        regions,
+		regionZips:     regionZips,
+		postcodes:      postcodes,
+		munIndex:       munIndex,
+		municipalities: len(municipalities),
 	}, nil
-}
-
-func keysOf(pairs []kv) []string {
-	keys := make([]string, len(pairs))
-	for i, p := range pairs {
-		keys[i] = p.key
-	}
-	return keys
-}
-
-func pairsToMap(pairs []kv) map[string]json.RawMessage {
-	m := make(map[string]json.RawMessage, len(pairs))
-	for _, p := range pairs {
-		m[p.key] = p.raw
-	}
-	return m
 }
 
 func renderGo(ds dataset) ([]byte, error) {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "// Code generated by internal/gen from %s %s (%s); DO NOT EDIT.\n", upstream.pkg, upstream.version, upstream.license)
-	fmt.Fprintf(&b, "// Upstream commit: %s.\n", upstream.commit)
-	fmt.Fprintf(&b, "// Source: %s (MIT).\n", upstream.url)
-	b.WriteString("// Regenerate with: BELGIAN_POSTCODES_SOURCE=/path/to/belgian-region-zip go run ./internal/gen\n\n")
+	b.WriteString("// Code generated by internal/gen; DO NOT EDIT.\n")
+	fmt.Fprintf(&b, "// %s (%s, effective %s).\n", statbelAttribution, statbelLicense, statbelEffectiveDate)
+	fmt.Fprintf(&b, "// ISO subdivision names: %s %s (%s), commit %s.\n", upstream.Package, upstream.Version, upstream.License, upstream.Commit)
+	b.WriteString("// Regenerate with: go run ./internal/gen -statbel /path/to/conversion_2025.xlsx\n\n")
 	b.WriteString("package belgianpostcodes\n\n")
 
 	fmt.Fprintf(&b, "var regionsData = [%d]RegionInfo{\n", len(ds.regions))
@@ -686,22 +440,34 @@ func renderGo(ds dataset) ([]byte, error) {
 	return formatted, nil
 }
 
+type regionNamesSource struct {
+	Package string `json:"package"`
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+	License string `json:"license"`
+	URL     string `json:"url"`
+	Path    string `json:"path"`
+	Fixture string `json:"fixture"`
+	SHA256  string `json:"fixture_sha256"`
+}
+
 type provenanceDoc struct {
 	Generator string `json:"generator"`
 	Source    struct {
-		Package string            `json:"package"`
-		Version string            `json:"version"`
-		Commit  string            `json:"commit"`
-		License string            `json:"license"`
-		URL     string            `json:"url"`
-		Path    string            `json:"path"`
-		Files   map[string]string `json:"files"`
+		Title         string `json:"title"`
+		URL           string `json:"url"`
+		EffectiveDate string `json:"effective_date"`
+		License       string `json:"license"`
+		Attribution   string `json:"attribution"`
+		SHA256        string `json:"sha256"`
 	} `json:"source"`
-	Output struct {
+	RegionNames regionNamesSource `json:"region_names_source"`
+	Output      struct {
 		Path                  string `json:"path"`
 		SHA256                string `json:"sha256"`
 		Regions               int    `json:"regions"`
 		Postcodes             int    `json:"postcodes"`
+		Municipalities        int    `json:"municipalities"`
 		NLMunicipalities      int    `json:"nl_municipalities"`
 		FRMunicipalities      int    `json:"fr_municipalities"`
 		MunicipalityIndexKeys int    `json:"municipality_index_keys"`
@@ -711,13 +477,13 @@ type provenanceDoc struct {
 func renderProvenance(ds dataset, goSrc []byte) ([]byte, error) {
 	var doc provenanceDoc
 	doc.Generator = "internal/gen"
-	doc.Source.Package = upstream.pkg
-	doc.Source.Version = upstream.version
-	doc.Source.Commit = upstream.commit
-	doc.Source.License = upstream.license
-	doc.Source.URL = upstream.url
-	doc.Source.Path = "src/Data/*.json"
-	doc.Source.Files = ds.sourceHashes
+	doc.RegionNames = upstream
+	doc.Source.Title = statbelTitle
+	doc.Source.URL = statbelURL
+	doc.Source.EffectiveDate = statbelEffectiveDate
+	doc.Source.License = statbelLicense
+	doc.Source.Attribution = statbelAttribution
+	doc.Source.SHA256 = statbelSHA256
 
 	nlCount, frCount := 0, 0
 	for _, pc := range ds.postcodes {
@@ -728,6 +494,7 @@ func renderProvenance(ds dataset, goSrc []byte) ([]byte, error) {
 	doc.Output.SHA256 = sha256Hex(goSrc)
 	doc.Output.Regions = len(ds.regions)
 	doc.Output.Postcodes = len(ds.postcodes)
+	doc.Output.Municipalities = ds.municipalities
 	doc.Output.NLMunicipalities = nlCount
 	doc.Output.FRMunicipalities = frCount
 	doc.Output.MunicipalityIndexKeys = len(ds.munIndex)

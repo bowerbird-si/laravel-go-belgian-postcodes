@@ -12,8 +12,8 @@ import (
 )
 
 func TestBidirectionalRegionProvinceAndMunicipalityLookups(t *testing.T) {
-	// Regions partition all 1,146 postcodes disjointly and in ascending order.
-	seen := make(map[int]struct{}, 1146)
+	// Regions partition all 1,149 postcodes disjointly and in ascending order.
+	seen := make(map[int]struct{}, 1149)
 	for _, r := range belgianpostcodes.AllRegions() {
 		zips := belgianpostcodes.PostcodesInRegion(r)
 		if len(zips) == 0 {
@@ -38,11 +38,11 @@ func TestBidirectionalRegionProvinceAndMunicipalityLookups(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 1146 {
-		t.Fatalf("regions cover %d postcodes, want 1146", len(seen))
+	if len(seen) != 1149 {
+		t.Fatalf("regions cover %d postcodes, want 1149", len(seen))
 	}
 
-	// Brussels-Capital has no province; the 10 provinces cover the remaining 1,124 postcodes.
+	// Brussels-Capital has no province; the 10 provinces cover the remaining 1,127 postcodes.
 	if len(belgianpostcodes.RegionBrusselsCapital.Provinces()) != 0 {
 		t.Errorf("Brussels-Capital should have no provinces")
 	}
@@ -64,8 +64,8 @@ func TestBidirectionalRegionProvinceAndMunicipalityLookups(t *testing.T) {
 		}
 		provinceTotal += len(zips)
 	}
-	if got := provinceTotal + len(belgianpostcodes.PostcodesInISORegion(belgianpostcodes.ISORegionBrussels)); got != 1146 {
-		t.Errorf("provinces + Brussels = %d, want 1146", got)
+	if got := provinceTotal + len(belgianpostcodes.PostcodesInISORegion(belgianpostcodes.ISORegionBrussels)); got != 1149 {
+		t.Errorf("provinces + Brussels = %d, want 1149", got)
 	}
 
 	// Spot checks across all three regions.
@@ -89,12 +89,12 @@ func TestBidirectionalRegionProvinceAndMunicipalityLookups(t *testing.T) {
 func TestPostcodesByMunicipalityRoundTripsAllStoredNames(t *testing.T) {
 	nl := belgianpostcodes.PostcodesByMunicipality("  brussel ")
 	fr := belgianpostcodes.PostcodesByMunicipality("BRUXELLES")
-	if len(nl) != 1 || nl[0].ZipCode != 1000 || len(fr) != 1 || fr[0].ZipCode != 1000 {
+	if len(nl) != 6 || nl[0].ZipCode != 1000 || len(fr) != 6 || fr[0].ZipCode != 1000 {
 		t.Fatalf("unexpected Brussels reverse lookup: nl=%+v fr=%+v", nl, fr)
 	}
 
 	brugge := belgianpostcodes.PostcodesByMunicipality("Brugge")
-	if len(brugge) != 1 || brugge[0].ZipCode != 8000 {
+	if len(brugge) != 4 || brugge[0].ZipCode != 8000 {
 		t.Fatalf("unexpected Brugge reverse lookup: %+v", brugge)
 	}
 
@@ -108,22 +108,13 @@ func TestPostcodesByMunicipalityRoundTripsAllStoredNames(t *testing.T) {
 		t.Errorf("unknown city lookup = %+v, want nil", got)
 	}
 
-	// Regression: postcode 5541 ends with U+00A0 in upstream 1.0.0; both raw and trimmed must match.
-	p5541, ok := belgianpostcodes.Lookup(5541)
-	if !ok {
-		t.Fatal("postcode 5541 missing")
-	}
-	if !strings.HasSuffix(p5541.NL[0], "\u00a0") {
-		t.Fatalf("expected upstream 5541 NL name to end with U+00A0, got %q", p5541.NL[0])
-	}
-	for _, query := range []string{p5541.NL[0], strings.TrimSpace(p5541.NL[0])} {
-		matches := belgianpostcodes.PostcodesByMunicipality(query)
-		if !slices.ContainsFunc(matches, func(p belgianpostcodes.Postcode) bool { return p.ZipCode == 5541 }) {
-			t.Errorf("5541 failed reverse lookup for %q", query)
-		}
+	// Reverse lookup folds Unicode case and trims Unicode whitespace.
+	matches := belgianpostcodes.PostcodesByMunicipality("\u00a0HASTIÈRE ")
+	if !slices.ContainsFunc(matches, func(p belgianpostcodes.Postcode) bool { return p.ZipCode == 5541 }) {
+		t.Errorf("Hastière reverse lookup omitted postcode 5541: %+v", matches)
 	}
 
-	// Every stored NL and FR municipality across all 1,146 postcodes must round-trip.
+	// Every stored NL and FR municipality across all 1,149 postcodes must round-trip.
 	for _, entry := range belgianpostcodes.AllPostcodes() {
 		for _, name := range append(slices.Clone(entry.NL), entry.FR...) {
 			matches := belgianpostcodes.PostcodesByMunicipality(name)
@@ -160,7 +151,7 @@ func TestReturnedSlicesAreImmutableCopies(t *testing.T) {
 	entry.NL[0] = "MUTATED"
 	entry.FR[0] = "MUTATED"
 	entry2, _ := belgianpostcodes.Lookup(8000)
-	if entry2.NL[0] != "Brugge" || entry2.FR[0] != "Brugge" {
+	if entry2.NL[0] != "Brugge" || entry2.FR[0] != "Bruges" {
 		t.Fatal("mutating Lookup() slices corrupted package state")
 	}
 
@@ -273,7 +264,7 @@ func TestEnumParsingValidityAndJSON(t *testing.T) {
 
 	single, _, _ := belgianpostcodes.MunicipalitiesByZipCode(8000, "BE-VWV", "nl")
 	singleJSON, err := json.Marshal(single)
-	if err != nil || string(singleJSON) != `["Brugge","Koolkerke"]` {
+	if err != nil || string(singleJSON) != `["Brugge"]` {
 		t.Errorf("single JSON = %s, %v", singleJSON, err)
 	}
 
@@ -293,7 +284,41 @@ func TestEnumParsingValidityAndJSON(t *testing.T) {
 	}
 
 	pBrugge, _ := belgianpostcodes.Lookup(8000)
-	if !pBrugge.HasProvince() || !slices.Equal(pBrugge.Bilingual().NL, []string{"Brugge", "Koolkerke"}) {
+	if !pBrugge.HasProvince() || !slices.Equal(pBrugge.Bilingual().NL, []string{"Brugge"}) {
 		t.Error("8000 province/bilingual mismatch")
+	}
+}
+
+func TestStatbelAdministrativeMunicipalities(t *testing.T) {
+	tests := []struct {
+		zips   []int
+		region string
+		nl, fr []string
+	}{
+		{[]int{2070}, "BE-VOV", []string{"Beveren-Kruibeke-Zwijndrecht"}, []string{"Beveren-Kruibeke-Zwijndrecht"}},
+		{[]int{2150}, "BE-VAN", []string{"Antwerpen"}, []string{"Anvers"}},
+		{[]int{3980, 3945}, "BE-VLI", []string{"Tessenderlo-Ham"}, []string{"Tessenderlo-Ham"}},
+		{[]int{3740, 3730}, "BE-VLI", []string{"Bilzen-Hoeselt"}, []string{"Bilzen-Hoeselt"}},
+		{[]int{3700, 3840}, "BE-VLI", []string{"Tongeren-Borgloon"}, []string{"Tongeren-Borgloon"}},
+		{[]int{9820, 9090}, "BE-VOV", []string{"Merelbeke-Melle"}, []string{"Merelbeke-Melle"}},
+		{[]int{9810, 9840}, "BE-VOV", []string{"Nazareth-De Pinte"}, []string{"Nazareth-De Pinte"}},
+		{[]int{1755, 1570, 1540}, "BE-VBR", []string{"Pajottegem"}, []string{"Pajottegem"}},
+		{[]int{6687}, "BE-WLX", []string{"Bastenaken"}, []string{"Bastogne"}},
+		{[]int{1040}, "BE-BRU", []string{"Brussel", "Etterbeek"}, []string{"Bruxelles", "Etterbeek"}},
+		{[]int{1050}, "BE-BRU", []string{"Brussel", "Elsene"}, []string{"Bruxelles", "Ixelles"}},
+		{[]int{1804}, "BE-VBR", []string{"Vilvoorde", "Zemst"}, []string{"Vilvorde", "Zemst"}},
+		{[]int{1931}, "BE-VBR", []string{"Machelen"}, []string{"Machelen"}},
+		{[]int{7010}, "BE-WHT", []string{"Bergen"}, []string{"Mons"}},
+	}
+	for _, tc := range tests {
+		for _, zip := range tc.zips {
+			got, ok := belgianpostcodes.Lookup(zip)
+			if !ok || got.ISORegion.ISOCode() != tc.region || !slices.Equal(got.NL, tc.nl) || !slices.Equal(got.FR, tc.fr) {
+				t.Errorf("Lookup(%d) = (%+v, %v), want %s with NL %q and FR %q", zip, got, ok, tc.region, tc.nl, tc.fr)
+			}
+		}
+	}
+	if _, found, err := belgianpostcodes.MunicipalitiesByZipCode(2070, "BE-VAN", ""); found || !errors.Is(err, belgianpostcodes.ErrZipcodeDoesNotBelongToRegion) {
+		t.Errorf("2070 in BE-VAN = (found=%v, err=%v), want region mismatch", found, err)
 	}
 }

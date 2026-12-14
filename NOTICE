@@ -30,3 +30,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+Source: Statbel
+Conversion Postal code / REFNIS code, valid from 1 January 2025
+https://statbel.fgov.be/sites/default/files/Over_Statbel_FR/Nomenclaturen/Conversion%20Postal%20code_Refnis%20code_va01012025.xlsx
+Licence: CC-BY-4.0
+https://statbel.fgov.be/en/cc-40
+https://creativecommons.org/licenses/by/4.0/
+Full licence text: LICENSES/CC-BY-4.0.txt
+
+Changes: converted the XLSX workbook to embedded Go tables, derived ISO 3166-2:BE
+subdivisions from REFNIS prefixes, sorted postcodes and built a lowercase
+municipality reverse index.

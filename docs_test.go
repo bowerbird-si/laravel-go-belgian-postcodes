@@ -42,9 +42,9 @@ func Example_gettingStarted() {
 	// Output:
 	// 11
 	// 22 1000
-	// Brugge, Koolkerke
+	// Brugge
 	// Flanders West-Vlaanderen BE-VWV
-	// 1 1000
+	// 6 1000
 }
 
 func Example_cookbookCarrierZone() {
@@ -110,7 +110,7 @@ func Example_cookbookValidateAddress() {
 	_, errInvalid := validateAddress(8000, "INVALID")
 	fmt.Println(errors.Is(errInvalid, belgianpostcodes.ErrInvalidISO3166RegionCode))
 	// Output:
-	// [Brugge Koolkerke] <nil>
+	// [Brugge] <nil>
 	// true
 	// true
 }
@@ -126,9 +126,9 @@ func Example_cookbookReverseLookupAndAllowlist() {
 	flanders := belgianpostcodes.PostcodesInRegion(belgianpostcodes.RegionFlanders)
 	fmt.Println(len(westFlanders), westFlanders[0], len(flanders))
 	// Output:
-	// 1 1000 false
-	// 1 8000 BE-VWV
-	// 104 8000 519
+	// 6 1000 false
+	// 4 8000 BE-VWV
+	// 104 8000 521
 }
 
 func Example_migratingFromPhpAndTroubleshooting() {
@@ -169,9 +169,9 @@ func Example_migratingFromPhpAndTroubleshooting() {
 	fmt.Println(len(belgianpostcodes.PostcodesInRegion(flanders)))
 	// Output:
 	// 22
-	// [Brugge Koolkerke]
+	// [Brugge]
 	// [Brussel] [Bruxelles]
-	// 519
+	// 521
 }
 
 func Example_homeTomlSnippets() {
@@ -185,7 +185,7 @@ func Example_homeTomlSnippets() {
 	matches := belgianpostcodes.PostcodesByMunicipality("Bruxelles")
 	fmt.Println(matches[0].ZipCode)
 	// Output:
-	// [Brugge Koolkerke]
+	// [Brugge]
 	// true BE-VLG BE-VWV
 	// 1000
 }

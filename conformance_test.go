@@ -1,7 +1,6 @@
 package belgianpostcodes_test
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"os"
@@ -109,8 +108,21 @@ func TestZipCodesByRegionMatchPHPFixtures(t *testing.T) {
 				t.Errorf("%s: unexpected error: %v", tc.ID, err)
 				continue
 			}
-			if !slices.Equal(got, tc.Outcome.Value) {
-				t.Errorf("%s: got %d zip codes, want %d", tc.ID, len(got), len(tc.Outcome.Value))
+			// Apply the 2025 membership changes to the pinned PHP result.
+			want := tc.Outcome.Value
+			switch strings.ToUpper(tc.Input) {
+			case "BE-VBR":
+				want = append(want, 1804, 1931)
+			case "BE-VAN":
+				want = slices.DeleteFunc(want, func(zip int) bool { return zip == 2070 })
+			case "BE-VOV":
+				want = append(want, 2070)
+			case "BE-WHT":
+				want = append(want, 7010)
+			}
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: got %d zip codes, want the Statbel membership of %d zip codes", tc.ID, len(got), len(want))
 			}
 		} else {
 			if tc.Outcome.Exception != `Optios\BelgianRegionZip\Exception\InvalidIso3166RegionCodeException` {
@@ -134,83 +146,23 @@ func TestZipCodesByRegionMatchPHPFixtures(t *testing.T) {
 	}
 }
 
-func TestAll1146PostcodesMatchPHPSweep(t *testing.T) {
-	f, err := os.Open(filepath.Join(fixturesDir, "municipalities.jsonl"))
-	if err != nil {
-		t.Fatalf("open municipalities.jsonl: %v", err)
-	}
-	defer func() { _ = f.Close() }()
-
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	count := 0
-
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
+func TestAllPostcodesMunicipalityLookupContract(t *testing.T) {
+	for _, entry := range belgianpostcodes.AllPostcodes() {
+		got, found, err := belgianpostcodes.MunicipalitiesByZipCode(entry.ZipCode, "", "")
+		both, bilingual := got.Bilingual()
+		if err != nil || !found || !bilingual || !slices.Equal(both.NL, entry.NL) || !slices.Equal(both.FR, entry.FR) {
+			t.Errorf("%d: bilingual = (%+v, %v, %v), want %+v", entry.ZipCode, both, found, err, entry.Bilingual())
 		}
-		var row struct {
-			ID     string `json:"id"`
-			Zip    int    `json:"zip"`
-			Region string `json:"region"`
-			Both   struct {
-				NL []string `json:"nl"`
-				FR []string `json:"fr"`
-			} `json:"both"`
-			NL []string `json:"nl"`
-			FR []string `json:"fr"`
+		for _, lang := range []struct {
+			code string
+			want []string
+		}{{"nl", entry.NL}, {"fr", entry.FR}} {
+			got, found, err := belgianpostcodes.MunicipalitiesByZipCode(entry.ZipCode, entry.ISORegion.ISOCode(), lang.code)
+			names, single := got.Single()
+			if err != nil || !found || !single || !slices.Equal(names, lang.want) {
+				t.Errorf("%d: %s = (%q, %v, %v), want %q", entry.ZipCode, lang.code, names, found, err, lang.want)
+			}
 		}
-		if err := json.Unmarshal([]byte(line), &row); err != nil {
-			t.Fatalf("line %d: %v", count+1, err)
-		}
-
-		gotBoth, ok, err := belgianpostcodes.MunicipalitiesByZipCode(row.Zip, "", "")
-		if err != nil || !ok {
-			t.Fatalf("%s: MunicipalitiesByZipCode(%d, \"\", \"\") = (%v, %v, %v)", row.ID, row.Zip, gotBoth, ok, err)
-		}
-		bi, biOK := gotBoth.Bilingual()
-		if !biOK || !slices.Equal(bi.NL, row.Both.NL) || !slices.Equal(bi.FR, row.Both.FR) {
-			t.Errorf("%s: bilingual mismatch: got %+v, want %+v", row.ID, bi, row.Both)
-		}
-
-		gotNL, ok, err := belgianpostcodes.MunicipalitiesByZipCode(row.Zip, row.Region, "nl")
-		if err != nil || !ok {
-			t.Fatalf("%s: nl lookup failed: ok=%v err=%v", row.ID, ok, err)
-		}
-		singleNL, nlOK := gotNL.Single()
-		if !nlOK || !slices.Equal(singleNL, row.NL) {
-			t.Errorf("%s: nl = %v, want %v", row.ID, singleNL, row.NL)
-		}
-
-		gotFR, ok, err := belgianpostcodes.MunicipalitiesByZipCode(row.Zip, row.Region, "fr")
-		if err != nil || !ok {
-			t.Fatalf("%s: fr lookup failed: ok=%v err=%v", row.ID, ok, err)
-		}
-		singleFR, frOK := gotFR.Single()
-		if !frOK || !slices.Equal(singleFR, row.FR) {
-			t.Errorf("%s: fr = %v, want %v", row.ID, singleFR, row.FR)
-		}
-
-		entry, ok := belgianpostcodes.Lookup(row.Zip)
-		if !ok {
-			t.Fatalf("%s: Lookup(%d) returned false", row.ID, row.Zip)
-		}
-		if entry.ZipCode != row.Zip || entry.ISORegion.ISOCode() != row.Region ||
-			!slices.Equal(entry.NL, row.NL) || !slices.Equal(entry.FR, row.FR) {
-			t.Errorf("%s: Lookup(%d) mismatch: %+v", row.ID, row.Zip, entry)
-		}
-
-		count++
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatalf("scan municipalities.jsonl: %v", err)
-	}
-	if count != 1146 {
-		t.Errorf("swept %d postcodes, want 1146", count)
-	}
-	if all := belgianpostcodes.AllPostcodes(); len(all) != count {
-		t.Errorf("AllPostcodes() len = %d, want %d", len(all), count)
 	}
 }
 
@@ -261,6 +213,15 @@ func TestMunicipalityEdgeCasesMatchPHPFixtures(t *testing.T) {
 				var want []string
 				if err := json.Unmarshal(tc.Outcome.Value, &want); err != nil {
 					t.Fatalf("%s: unmarshal single: %v", tc.ID, err)
+				}
+				// These fixture inputs now select administrative municipalities.
+				switch tc.Zip {
+				case 8000:
+					want = []string{"Brugge"}
+				case 1050:
+					want = []string{"Bruxelles", "Ixelles"}
+				case 1341, 1348:
+					want = []string{"Ottignies-Louvain-la-Neuve"}
 				}
 				single, ok := got.Single()
 				if !found || !ok || !slices.Equal(single, want) {
@@ -339,7 +300,7 @@ func TestFixtureCaseCountMatchesManifest(t *testing.T) {
 
 	total := len(regionsDoc.Cases) + len(zipDoc.Cases) + len(edgesDoc.Cases) + jsonlCount
 	if total != manifest.Cases {
-		t.Fatalf("replayed %d fixture cases (regions=%d zipcodes=%d edges=%d sweep=%d), manifest declares %d",
+		t.Fatalf("counted %d fixture cases (regions=%d zipcodes=%d edges=%d sweep=%d), manifest declares %d",
 			total, len(regionsDoc.Cases), len(zipDoc.Cases), len(edgesDoc.Cases), jsonlCount, manifest.Cases)
 	}
 }

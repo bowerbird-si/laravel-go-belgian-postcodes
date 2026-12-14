@@ -111,7 +111,6 @@ func TestAdapterHelpersMatchPHPFixtures(t *testing.T) {
 			Input   string `json:"input"`
 			Outcome struct {
 				OK      bool   `json:"ok"`
-				Value   []int  `json:"value"`
 				Message string `json:"message"`
 			} `json:"outcome"`
 		} `json:"cases"`
@@ -122,8 +121,9 @@ func TestAdapterHelpersMatchPHPFixtures(t *testing.T) {
 	for _, tc := range zipDoc.Cases {
 		got, err := laravelbelgianpostcodes.ZipCodesByRegionISOCode(ctx, tc.Input)
 		if tc.Outcome.OK {
-			if err != nil || !slices.Equal(got, tc.Outcome.Value) {
-				t.Errorf("%s: got (%d items, %v), want %d items", tc.ID, len(got), err, len(tc.Outcome.Value))
+			want, coreErr := belgianpostcodes.ZipCodesByRegionISOCode(tc.Input)
+			if err != nil || coreErr != nil || !slices.Equal(got, want) {
+				t.Errorf("%s: adapter (%d items, %v), core (%d items, %v)", tc.ID, len(got), err, len(want), coreErr)
 			}
 		} else {
 			if !errors.Is(err, belgianpostcodes.ErrInvalidISO3166RegionCode) || err.Error() != tc.Outcome.Message {
@@ -138,7 +138,7 @@ func TestAdapterHelpersMatchPHPFixtures(t *testing.T) {
 		t.Fatalf("MunicipalitiesByZipCode(8000, BE-Vwv, nl) failed: ok=%v err=%v", ok, err)
 	}
 	single, isSingle := m.Single()
-	if !isSingle || !slices.Equal(single, []string{"Brugge", "Koolkerke"}) {
+	if !isSingle || !slices.Equal(single, []string{"Brugge"}) {
 		t.Errorf("8000 nl = %v (single=%v)", single, isSingle)
 	}
 
@@ -162,6 +162,11 @@ func TestAdapterHelpersMatchPHPFixtures(t *testing.T) {
 func TestAdapterBidirectionalHelpers(t *testing.T) {
 	ctx := newTestApp(t, laravelbelgianpostcodes.New()).Context()
 
+	moved, ok := laravelbelgianpostcodes.Lookup(ctx, 2070)
+	if !ok || moved.ISORegion != belgianpostcodes.ISORegionEastFlanders ||
+		!slices.Equal(moved.NL, []string{"Beveren-Kruibeke-Zwijndrecht"}) {
+		t.Errorf("Lookup(2070) = (%+v, %v)", moved, ok)
+	}
 	entry, ok := laravelbelgianpostcodes.Lookup(ctx, 8000)
 	if !ok || entry.Region != belgianpostcodes.RegionFlanders || entry.Province != belgianpostcodes.ProvinceWestFlanders {
 		t.Fatalf("Lookup(8000) = (%+v, %v)", entry, ok)
@@ -187,13 +192,13 @@ func TestAdapterBidirectionalHelpers(t *testing.T) {
 	if got := laravelbelgianpostcodes.PostcodesInProvince(ctx, belgianpostcodes.ProvinceWestFlanders); len(got) != 104 {
 		t.Errorf("PostcodesInProvince(WestFlanders) len = %d, want 104", len(got))
 	}
-	if got := laravelbelgianpostcodes.PostcodesInRegion(ctx, belgianpostcodes.RegionFlanders); len(got) != 519 {
-		t.Errorf("PostcodesInRegion(Flanders) len = %d, want 519", len(got))
+	if got := laravelbelgianpostcodes.PostcodesInRegion(ctx, belgianpostcodes.RegionFlanders); len(got) != 521 {
+		t.Errorf("PostcodesInRegion(Flanders) len = %d, want 521", len(got))
 	}
-	if matches := laravelbelgianpostcodes.PostcodesByMunicipality(ctx, "Bruxelles"); len(matches) != 1 || matches[0].ZipCode != 1000 {
+	if matches := laravelbelgianpostcodes.PostcodesByMunicipality(ctx, "Bruxelles"); len(matches) != 6 || matches[0].ZipCode != 1000 {
 		t.Errorf("PostcodesByMunicipality(Bruxelles) = %+v", matches)
 	}
-	if all := laravelbelgianpostcodes.AllPostcodes(ctx); len(all) != 1146 {
-		t.Errorf("AllPostcodes() len = %d, want 1146", len(all))
+	if all := laravelbelgianpostcodes.AllPostcodes(ctx); len(all) != 1149 {
+		t.Errorf("AllPostcodes() len = %d, want 1149", len(all))
 	}
 }

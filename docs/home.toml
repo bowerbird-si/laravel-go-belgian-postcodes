@@ -1,10 +1,10 @@
 tagline = "Go port of optiosteam/belgian-region-zip: Belgian postcodes, municipalities, provinces and regions"
-lead = "Map all 1,146 Belgian postcodes to Dutch and French municipalities, provinces and regions (Flanders, Wallonia, Brussels-Capital), with lookups in both directions. Static Go tables are generated from optiosteam/belgian-region-zip 1.0.0 and verified against 1,196 shared PHP conformance fixtures. Use the adapter with Laravel for Go v0.3.0, or import the stdlib-only core package standalone."
+lead = "Look up 1,149 Belgian postcodes and Dutch and French names for 565 administrative municipalities. Source: Statbel, CC BY 4.0, valid from 1 January 2025. Use the adapter with Laravel for Go v0.3.0 or import the stdlib-only core package."
 install = "go get github.com/bowerbird-si/laravel-go-belgian-postcodes"
 
 [[feature]]
-title = "Full PHP 1.0.0 parity"
-text = "Matches all three BelgianRegionZipHelper methods, ASCII case-folding rules, fallback behaviour and both exception messages across 1,196 PHP fixtures."
+title = "PHP lookup contract"
+text = "Shares the BelgianRegionZipHelper call contract, including ASCII case folding, fallbacks and exception messages."
 
 [[feature]]
 title = "Typed regions and provinces"
@@ -16,7 +16,7 @@ text = "Resolve a postcode to its municipalities, province and region, or query 
 
 [[feature]]
 title = "Stdlib-only core package"
-text = "All 1,146 postcodes and 11 subdivisions compile into static Go tables with fresh copied slices, zero third-party dependencies and 32-bit GOARCH=386 support."
+text = "All 1,149 postcodes and 11 subdivisions compile into static Go tables with fresh copied slices, zero third-party dependencies and 32-bit GOARCH=386 support."
 
 [[feature]]
 title = "Laravel for Go v0.3.0 adapter"
@@ -24,7 +24,7 @@ text = "Ships laravelbelgianpostcodes.Package, a BelgianPostcodes application se
 
 [[example]]
 title = "Look up municipalities by postcode"
-code = "m, ok, err := belgianpostcodes.MunicipalitiesByZipCode(8000, \"BE-Vwv\", \"nl\")\nif err == nil && ok {\n\tnames, _ := m.Single()\n\tfmt.Println(names) // [Brugge Koolkerke]\n}"
+code = "m, ok, err := belgianpostcodes.MunicipalitiesByZipCode(8000, \"BE-Vwv\", \"nl\")\nif err == nil && ok {\n\tnames, _ := m.Single()\n\tfmt.Println(names) // [Brugge]\n}"
 
 [[example]]
 title = "Resolve region and province"

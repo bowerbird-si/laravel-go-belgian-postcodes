@@ -1,26 +1,31 @@
 {
     "generator": "internal/gen",
     "source": {
+        "title": "Conversion Postal code / REFNIS code",
+        "url": "https://statbel.fgov.be/sites/default/files/Over_Statbel_FR/Nomenclaturen/Conversion%20Postal%20code_Refnis%20code_va01012025.xlsx",
+        "effective_date": "2025-01-01",
+        "license": "CC-BY-4.0",
+        "attribution": "Source: Statbel",
+        "sha256": "4e412456b198cb928684d48c67e8cf70bd1180154227db3e79eb2001e6cf5574"
+    },
+    "region_names_source": {
         "package": "optiosteam/belgian-region-zip",
         "version": "1.0.0",
         "commit": "13b21328e5a90989c5239bf7e4204609c0b51d23",
         "license": "MIT",
         "url": "https://github.com/optiosteam/belgian-region-zip",
-        "path": "src/Data/*.json",
-        "files": {
-            "belgian_region_iso3166.json": "bf1979706bdfd6bdd64819c9ac668c9227c34b1852194959f23dac3041f42c35",
-            "belgian_region_zipcode_mapping.json": "c2ddf936048b5c6eb030600cef6adda861a87de99e5417398cbbd55254807c3d",
-            "belgian_region_zipcode_mapping_fr.json": "98a1440d8f9fc8c0cb550c3f5ae32f1c42d6cbe0eb6b1d411a16a495b594addc",
-            "belgian_region_zipcode_mapping_nl.json": "d374c57154a874a2704c8800a62efa8b421a82b9dc71e9a306c2fa276dfc7588"
-        }
+        "path": "src/Data/belgian_region_iso3166.json",
+        "fixture": "testdata/conformance/regions.json",
+        "fixture_sha256": "312ed5151356f9aeffcd2d39930b9bd56286197f5d12f7a4ece621e5b5e2f5ad"
     },
     "output": {
         "path": "data_gen.go",
-        "sha256": "a41f07f081a4870b3bdd8af7224e8a2c8a47ea6071746bd5b0d3ef7614d46633",
+        "sha256": "d21385fef9276617ef169c52b181efecd869e63816ccdf03568db2df7f74c8ac",
         "regions": 11,
-        "postcodes": 1146,
-        "nl_municipalities": 2721,
-        "fr_municipalities": 2721,
-        "municipality_index_keys": 2730
+        "postcodes": 1149,
+        "municipalities": 565,
+        "nl_municipalities": 1152,
+        "fr_municipalities": 1152,
+        "municipality_index_keys": 657
     }
 }

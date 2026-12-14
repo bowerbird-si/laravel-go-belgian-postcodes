@@ -525,9 +525,9 @@ type Postcode struct {
 	Region Region `json:"region"`
 	// Province is the province, or "" for Brussels-Capital.
 	Province Province `json:"province,omitempty"`
-	// NL holds the Dutch municipality names from upstream 1.0.0.
+	// NL holds the Dutch administrative municipality names from Statbel.
 	NL []string `json:"nl"`
-	// FR holds the French municipality names from upstream 1.0.0.
+	// FR holds the French administrative municipality names from Statbel.
 	FR []string `json:"fr"`
 }
 

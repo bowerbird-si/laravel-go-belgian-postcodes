@@ -6,6 +6,38 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Changed
+
+- **Breaking:** Postcode lookups, province lists and reverse municipality searches now use Statbel's
+  postcode-to-REFNIS conversion table valid from 1 January 2025. It covers 1,149 postcodes and
+  565 administrative municipalities, adds postcodes 1804, 1931 and 7010, and assigns 2070 to
+  East Flanders (`BE-VOV`).
+- **Breaking:** The package licence is now `MIT AND CC-BY-4.0`. Statbel data is distributed under
+  CC BY 4.0. See [NOTICE](NOTICE) for attribution and licence details.
+- **Breaking:** To regenerate the data, supply the pinned Statbel workbook via `-statbel` or
+  `BELGIAN_POSTCODES_STATBEL`. `Provenance()` now records Statbel under `source` and the upstream
+  ISO subdivision names under `region_names_source`.
+- Updated the package kit to v0.3.21.
+
+### Migration from 0.1
+
+```sh
+go get github.com/bowerbird-si/laravel-go-belgian-postcodes@v0.2.0
+```
+
+Update stored province filters, locality labels and reverse-lookup keys. The Go call signatures
+stay the same.
+
+| Call or metadata | 0.1 | 0.2 |
+| --- | --- | --- |
+| `ISORegionForPostcode(2070)` | `BE-VAN` | `BE-VOV` |
+| `MunicipalitiesByZipCode(2070, "BE-VAN", "nl")` | `["Burcht", "Zwijndrecht"]` | `ErrZipcodeDoesNotBelongToRegion` |
+| `MunicipalitiesByZipCode(2070, "BE-VOV", "nl")` | `ErrZipcodeDoesNotBelongToRegion` | `["Beveren-Kruibeke-Zwijndrecht"]` |
+| `PostcodesByMunicipality("Koolkerke")` | Includes 8000 | Use `PostcodesByMunicipality("Brugge")` for the administrative municipality |
+| Package licence | `MIT` | `MIT AND CC-BY-4.0` |
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed

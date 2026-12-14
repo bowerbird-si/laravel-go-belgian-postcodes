@@ -16,7 +16,8 @@ Go standard library and does not import `go.laravel.com`.
 
 ## Look up postcodes without a framework
 
-All tables are compiled into the binary. No file I/O or application setup is needed:
+The binary includes the 1 January 2025 Statbel tables for 1,149 postcodes and 565
+administrative municipalities. You can call the lookup functions directly.
 
 ```go
 package main
@@ -119,4 +120,4 @@ The package has no environment variables or configuration keys.
 
 - [Cookbook](cookbook.md): address validation, region routing, province pickers and reverse city search.
 - [Migrating from PHP](migrating-from-php.md): exact mapping from `BelgianRegionZipHelper` and its exceptions.
-- [Troubleshooting](troubleshooting.md): error sentinels, Brussels having no province, and upstream data notes.
+- [Troubleshooting](troubleshooting.md): error sentinels, Brussels having no province, and administrative municipality names.

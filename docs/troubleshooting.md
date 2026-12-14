@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Diagnose lookup errors, unexpected bilingual results, Brussels province checks and upstream 1.0.0 data quirks.
+Diagnose lookup errors, unexpected bilingual results, Brussels province checks and administrative municipality names.
 
 ## `ErrInvalidISO3166RegionCode` on `"BE-VLG"` or `"BE-WAL"`
 
@@ -15,7 +15,7 @@ flanders, err := belgianpostcodes.ParseRegion("BE-VLG")
 if err != nil {
 	return err
 }
-zips := belgianpostcodes.PostcodesInRegion(flanders) // 519 postcodes
+zips := belgianpostcodes.PostcodesInRegion(flanders) // 521 postcodes
 ```
 
 ## `ErrZipcodeDoesNotBelongToRegion` for a non-existent postcode
@@ -46,16 +46,11 @@ regions and is not part of any province.
 **Fix:** Call `RegionForPostcode(1000)` (`RegionBrusselsCapital, true`) or
 `ISORegionForPostcode(1000)` (`ISORegionBrussels, true`).
 
-## Accented municipality names contain `Ã©` or extra spaces around hyphens
+## A postcode returns a different municipality name after upgrading
 
-**Cause:** `v0.1.0` reproduces `optiosteam/belgian-region-zip` 1.0.0 (released August 2021)
-verbatim. That upstream release contains 427 double-encoded UTF-8 municipality strings (such as
-`PiÃ©trebais` and `CÃ©roux - Mousty`), 31 non-Brussels postcodes whose `nl` and `fr` lists differ
-(including hyphen-spacing differences such as `Louvain - La - Neuve` vs `Louvain-La-Neuve`), and
-predates the 1 January 2025 Belgian municipal mergers.
-
-**Fix:** Do not hand-edit `data_gen.go`. Track the planned primary-source data refresh in
-[issue #3](https://github.com/bowerbird-si/laravel-go-belgian-postcodes/issues/3).
+Use the administrative municipality name from the Statbel table valid from 1 January 2025.
+For example, postcode 8000 returns `Brugge` in Dutch and `Bruges` in French. Postcode 2070
+belongs to `BE-VOV` and returns `Beveren-Kruibeke-Zwijndrecht` in both languages.
 
 ## Logging `InvalidISO3166RegionCodeError` with untrusted input
 

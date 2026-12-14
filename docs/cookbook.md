@@ -30,7 +30,7 @@ func carrierZone(zip int) (string, bool) {
 }
 ```
 
-`RegionForPostcode` returns `("", false)` for postcodes outside the 1,146 entries in the dataset.
+`RegionForPostcode` returns `("", false)` for postcodes outside the 1,149 entries in the dataset.
 
 ## Populate a localized province and Brussels picker
 
@@ -72,8 +72,7 @@ func validateAddress(zip int, regionCode string) ([]string, error) {
 }
 ```
 
-Unlike PHP's `getMunicipalitiesByZipCode()` (which ignores an unrecognized region string and scans
-all regions), calling `ParseISORegion` first rejects invalid ISO codes with
+Call `ParseISORegion` first to reject an invalid ISO code with
 `ErrInvalidISO3166RegionCode` before checking the postcode.
 
 ## Reverse lookup: find postcodes for a city name
@@ -83,10 +82,10 @@ order.
 
 ```go
 brussels := belgianpostcodes.PostcodesByMunicipality("Bruxelles")
-// len(brussels) == 1, brussels[0].ZipCode == 1000, brussels[0].HasProvince() == false
+// len(brussels) == 6, brussels[0].ZipCode == 1000, brussels[0].HasProvince() == false
 
 brugge := belgianpostcodes.PostcodesByMunicipality("  brugge ")
-// len(brugge) == 1, brugge[0].ZipCode == 8000, brugge[0].Province == ProvinceWestFlanders
+// len(brugge) == 4, brugge[0].ZipCode == 8000, brugge[0].Province == ProvinceWestFlanders
 ```
 
 `PostcodesByMunicipality` trims Unicode whitespace and lowercases the input before searching
@@ -107,5 +106,5 @@ westFlanders := belgianpostcodes.PostcodesInProvince(belgianpostcodes.ProvinceWe
 // len(westFlanders) == 104, westFlanders[0] == 8000
 
 flanders := belgianpostcodes.PostcodesInRegion(belgianpostcodes.RegionFlanders)
-// len(flanders) == 519, sorted strictly ascending
+// len(flanders) == 521, sorted strictly ascending
 ```

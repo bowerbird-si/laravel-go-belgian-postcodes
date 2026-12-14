@@ -9,8 +9,8 @@ import (
 //go:embed data/PROVENANCE.json
 var provenanceJSON string
 
-// Provenance returns data/PROVENANCE.json: the pinned optiosteam/belgian-region-zip version and
-// commit, SHA-256 hashes of every upstream JSON file and of data_gen.go, and dataset counts.
+// Provenance returns data/PROVENANCE.json, which records the Statbel workbook,
+// the upstream ISO subdivision names, their SHA-256 pins, and generated dataset counts.
 func Provenance() string {
 	return provenanceJSON
 }
@@ -116,7 +116,7 @@ func lookupRecord(zipCode int) (postcodeRecord, bool) {
 }
 
 // Lookup returns full metadata for a Belgian postcode in O(log n) time, or (Postcode{}, false) if
-// zipCode is not one of the 1,146 postcodes in upstream 1.0.0.
+// zipCode is not one of the 1,149 postcodes in the Statbel dataset.
 func Lookup(zipCode int) (Postcode, bool) {
 	rec, found := lookupRecord(zipCode)
 	if !found {
@@ -220,7 +220,7 @@ func PostcodesByMunicipality(name string) []Postcode {
 	return out
 }
 
-// AllPostcodes returns a fresh slice of all 1,146 Belgian postcodes in ascending ZipCode order.
+// AllPostcodes returns a fresh slice of all 1,149 Belgian postcodes in ascending ZipCode order.
 func AllPostcodes() []Postcode {
 	out := make([]Postcode, len(postcodesData))
 	for i, rec := range postcodesData {

@@ -21,19 +21,14 @@ sentinels or inspect fields with `errors.As`.
 
 ## Differences from PHP
 
-Every ability of `optiosteam/belgian-region-zip` 1.0.0 is covered (`level = "full"`, 13/13 covered,
-0 diverged in [`parity.toml`](../parity.toml)). Three Go idioms shape the API without changing
-observable behaviour:
+Postcode and municipality lookups use the Statbel postcode-to-REFNIS conversion table valid from
+1 January 2025 (CC BY 4.0). It covers 1,149 postcodes and 565 administrative municipalities.
+For example, postcode 2070 returns Beveren-Kruibeke-Zwijndrecht in East Flanders (`BE-VOV`).
 
-- **Typed `Municipalities` return value:** PHP's `getMunicipalitiesByZipCode()` returns `string[]`,
-  `['nl' => string[], 'fr' => string[]]`, or `null`. Go returns `(Municipalities, bool, error)`:
-  use `Single()` for `"nl"`/`"fr"` and `Bilingual()` for `""` or unrecognized languages.
-  `Municipalities.MarshalJSON()` produces the same JSON shapes as PHP.
-- **Empty string for `null` optional arguments:** `""` behaves identically to PHP `null` for both
-  `$regionIsoCode` and `$languageCode`, so callers pass plain strings instead of `*string`.
-- **Compiled static Go tables:** PHP decodes JSON files from `src/Data/` on every call. Go compiles
-  generated static tables (`data_gen.go` built by `internal/gen`) into the binary and returns fresh
-  copies of slices so callers cannot mutate shared state.
+- Use `Single()` on the `Municipalities` result for `"nl"` or `"fr"`, and `Bilingual()` for
+  `""` or unrecognized languages. `Municipalities.MarshalJSON()` matches the PHP result shapes.
+- Pass `""` for a PHP `null` region or language argument.
+- The data tables ship with the binary. Calls return fresh copies of slices.
 
 Go also adds typed bidirectional lookups (`Region`, `Province`, `ISORegion`, `Lookup`,
 `PostcodesInRegion`, `PostcodesInProvince`, `PostcodesByMunicipality`).
@@ -61,7 +56,7 @@ if err != nil {
 }
 if ok {
 	nl, _ := names.Single()
-	fmt.Println(nl) // [Brugge Koolkerke]
+	fmt.Println(nl) // [Brugge]
 }
 
 both, ok, err := belgianpostcodes.MunicipalitiesByZipCode(1000, "", "")
@@ -76,11 +71,8 @@ if ok {
 
 ## Migration traps
 
-- **Invalid region in `getMunicipalitiesByZipCode()`:** PHP does *not* throw
-  `InvalidIso3166RegionCodeException` when `$regionIsoCode` is unrecognized in
-  `getMunicipalitiesByZipCode()`; it ignores the region and scans all regions.
-  `MunicipalitiesByZipCode` preserves that behaviour for parity. To reject invalid ISO codes, call
-  `ParseISORegion` first (see
+- **Invalid region in `MunicipalitiesByZipCode()`:** An unrecognized region code falls back to
+  a lookup across all regions. To reject invalid ISO codes, call `ParseISORegion` first (see
   [Cookbook](cookbook.md#validate-that-a-postcode-matches-a-selected-province)).
 - **Region-level codes (`BE-VLG`, `BE-WAL`):** PHP's `getZipCodesByRegionIsoCode()` only accepts
   the 11 subdivision codes in `belgian_region_iso3166.json` (`BE-BRU` and the 10 provinces).

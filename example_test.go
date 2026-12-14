@@ -44,7 +44,7 @@ func Example() {
 	// Output:
 	// 11 Belgian ISO 3166-2 subdivisions
 	// BE-BRU has 22 postcodes (first: 1000)
-	// 8000 (nl): Brugge, Koolkerke
+	// 8000 (nl): Brugge
 	// 1000 -> region=Brussels-Capital (BE-BRU) nl=[Brussel] fr=[Bruxelles]
 	// Bruxelles -> 1000
 }
@@ -81,10 +81,10 @@ func ExampleMunicipalitiesByZipCode() {
 }
 
 func ExampleLookup() {
-	entry, ok := belgianpostcodes.Lookup(2000)
-	fmt.Println(ok, entry.Region.Name(belgianpostcodes.LanguageEn), entry.Province.Name(belgianpostcodes.LanguageNl), entry.NL[0])
+	entry, ok := belgianpostcodes.Lookup(2070)
+	fmt.Println(ok, entry.ISORegion, entry.NL[0])
 	// Output:
-	// true Flanders Antwerpen Antwerpen
+	// true BE-VOV Beveren-Kruibeke-Zwijndrecht
 }
 
 func ExamplePostcodesByMunicipality() {

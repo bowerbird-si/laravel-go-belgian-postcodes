@@ -17,7 +17,7 @@ path = "testdata/conformance"
 
 [parity]
 level = "full"
-verified = 2026-12-12
+verified = 2026-12-14
 
 [[ability]]
 id = "regions.list"
@@ -33,7 +33,8 @@ tests = [
 [[ability]]
 id = "zipcodes.by-region"
 upstream = "BelgianRegionZipHelper::getZipCodesByRegionIsoCode(string $regionIsoCode): returns ascending integer zip codes for a valid ISO 3166-2 code"
-status = "covered"
+status = "diverged"
+reason = "Returns 1,149 postcodes grouped by the ISO 3166-2:BE subdivision derived from Statbel's REFNIS codes, including 2070 in BE-VOV and postcodes 1804, 1931 and 7010."
 core = true
 tests = [
     "conformance_test.go::TestZipCodesByRegionMatchPHPFixtures",
@@ -68,10 +69,11 @@ tests = [
 [[ability]]
 id = "municipalities.by-zipcode"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode(int $zipCode, ?string $regionIsoCode = null, ?string $languageCode = null): returns ['nl' => [...], 'fr' => [...]] or null"
-status = "covered"
+status = "diverged"
+reason = "Returns administrative municipality names in Dutch and French from Statbel's postcode-to-REFNIS table valid from 1 January 2025."
 core = true
 tests = [
-    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "conformance_test.go::TestAllPostcodesMunicipalityLookupContract",
     "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
     "laravelbelgianpostcodes/laravel_test.go::TestAdapterHelpersMatchPHPFixtures",
     "testdata/conformance/municipalities.jsonl#municipalities:zip:1000",
@@ -81,10 +83,11 @@ tests = [
 [[ability]]
 id = "municipalities.by-zipcode.language-nl"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, 'nl'): returns Dutch municipality names (case-insensitive language)"
-status = "covered"
+status = "diverged"
+reason = "Returns Dutch administrative municipality names from Statbel's postcode-to-REFNIS table valid from 1 January 2025."
 core = true
 tests = [
-    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "conformance_test.go::TestAllPostcodesMunicipalityLookupContract",
     "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
     "testdata/conformance/municipalities_edges.json#municipalities:lang:nl-lower",
     "testdata/conformance/municipalities_edges.json#municipalities:lang:nl-upper",
@@ -93,10 +96,11 @@ tests = [
 [[ability]]
 id = "municipalities.by-zipcode.language-fr"
 upstream = "BelgianRegionZipHelper::getMunicipalitiesByZipCode($zipCode, $region, 'fr'): returns French municipality names (case-insensitive language)"
-status = "covered"
+status = "diverged"
+reason = "Returns French administrative municipality names from Statbel's postcode-to-REFNIS table valid from 1 January 2025."
 core = true
 tests = [
-    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "conformance_test.go::TestAllPostcodesMunicipalityLookupContract",
     "conformance_test.go::TestMunicipalityEdgeCasesMatchPHPFixtures",
     "testdata/conformance/municipalities_edges.json#municipalities:lang:fr-lower",
     "testdata/conformance/municipalities_edges.json#municipalities:lang:fr-upper",
@@ -158,11 +162,10 @@ tests = [
 [[ability]]
 id = "data.zipcodes"
 upstream = "src/Data/belgian_region_zipcode_mapping{,_nl,_fr}.json: 1,146 postcodes and 2,721 municipality entries per language matching upstream 1.0.0"
-status = "covered"
+status = "diverged"
+reason = "Uses Statbel's CC BY 4.0 postcode-to-REFNIS table valid from 1 January 2025, covering 1,149 postcodes and 1,152 UTF-8 administrative municipality mappings per language."
 core = true
 tests = [
-    "conformance_test.go::TestAll1146PostcodesMatchPHPSweep",
+    "belgianpostcodes_test.go::TestStatbelAdministrativeMunicipalities",
     "provenance_test.go::TestProvenanceMatchesGeneratedDataAndManifest",
-    "testdata/conformance/municipalities.jsonl#municipalities:zip:1000",
-    "testdata/conformance/municipalities_edges.json#municipalities:lang:mojibake-nl",
 ]
