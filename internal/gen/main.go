@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,6 +34,8 @@ const (
 
 	regionFixturePath   = "testdata/conformance/regions.json"
 	regionFixtureSHA256 = "312ed5151356f9aeffcd2d39930b9bd56286197f5d12f7a4ece621e5b5e2f5ad"
+
+	maxPinnedInputBytes = 4 << 20 // 4 MiB cap before SHA-256 verification
 )
 
 var upstream = regionNamesSource{
@@ -250,9 +253,17 @@ func generate(root, workbook string) ([]output, error) {
 }
 
 func readPinned(path, want string) ([]byte, error) {
-	raw, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(f, maxPinnedInputBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxPinnedInputBytes {
+		return nil, fmt.Errorf("%s exceeds %d-byte pinned input limit", path, maxPinnedInputBytes)
 	}
 	if got := sha256Hex(raw); got != want {
 		return nil, fmt.Errorf("%s has SHA-256 %s, want %s", path, got, want)

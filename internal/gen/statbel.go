@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,13 +85,22 @@ func parseStatbelWorkbook(raw []byte) ([]statbelRow, error) {
 	return rows, nil
 }
 
+const maxWorkbookPartBytes = 16 << 20 // 16 MiB decompressed XML part limit
+
 func decodeWorkbookPart(book *zip.Reader, path string, target any) error {
 	file, err := book.Open(path)
 	if err != nil {
 		return fmt.Errorf("open workbook part %s: %w", path, err)
 	}
 	defer func() { _ = file.Close() }()
-	if err := xml.NewDecoder(file).Decode(target); err != nil {
+	raw, err := io.ReadAll(io.LimitReader(file, maxWorkbookPartBytes+1))
+	if err != nil {
+		return fmt.Errorf("read workbook part %s: %w", path, err)
+	}
+	if len(raw) > maxWorkbookPartBytes {
+		return fmt.Errorf("workbook part %s exceeds %d-byte decompressed limit", path, maxWorkbookPartBytes)
+	}
+	if err := xml.NewDecoder(bytes.NewReader(raw)).Decode(target); err != nil {
 		return fmt.Errorf("decode workbook part %s: %w", path, err)
 	}
 	return nil

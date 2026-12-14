@@ -31,9 +31,9 @@ postcodes from region mismatches.
 
 ## `MunicipalitiesByZipCode` ignored an invalid region code
 
-**Cause:** PHP's `BelgianRegionZipHelper::getMunicipalitiesByZipCode()` only checks membership
-when `$regionIsoCode` exists in the region table; an unknown string such as `"INVALID"` falls
-through to scanning every region. `MunicipalitiesByZipCode` matches PHP verbatim.
+**Cause:** `MunicipalitiesByZipCode` checks region membership only when `regionISOCode` matches one
+of the 11 Belgian subdivisions; any other string such as `"INVALID"` falls back to scanning every
+subdivision.
 
 **Fix:** Parse the region into an `ISORegion` with `ParseISORegion` first, then compare it against
 `Lookup(zip)`.

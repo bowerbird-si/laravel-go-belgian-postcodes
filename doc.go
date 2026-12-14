@@ -10,7 +10,7 @@
 // (CC BY 4.0). The ISO subdivision names come from optiosteam/belgian-region-zip
 // 1.0.0 (MIT).
 //
-// // For Laravel for Go applications, see the companion adapter package
+// For Laravel for Go applications, see the companion adapter package
 // github.com/bowerbird-si/laravel-go-belgian-postcodes/laravelbelgianpostcodes.
 //
 // Upstream: https://github.com/optiosteam/belgian-region-zip
