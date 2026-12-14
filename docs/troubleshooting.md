@@ -32,8 +32,8 @@ postcodes from region mismatches.
 ## `MunicipalitiesByZipCode` ignored an invalid region code
 
 **Cause:** `MunicipalitiesByZipCode` checks region membership only when `regionISOCode` matches one
-of the 11 Belgian subdivisions; any other string such as `"INVALID"` falls back to scanning every
-subdivision.
+of the 11 Belgian subdivisions; any other string such as `"INVALID"` looks up the postcode without
+filtering by subdivision.
 
 **Fix:** Parse the region into an `ISORegion` with `ParseISORegion` first, then compare it against
 `Lookup(zip)`.
