@@ -5,7 +5,7 @@ Install laravel-go-belgian-postcodes, look up Belgian postcodes, provinces and r
 ## Install
 
 Add the module to a Go project (requires Go 1.27 or newer; the Laravel adapter targets
-`go.laravel.com` v0.3.0):
+`go.laravel.com` v0.4.0):
 
 ```sh
 go get github.com/bowerbird-si/laravel-go-belgian-postcodes

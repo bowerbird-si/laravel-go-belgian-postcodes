@@ -178,7 +178,7 @@ and the [Cookbook](https://github.com/bowerbird-si/laravel-go-belgian-postcodes/
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-belgian-postcodes` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
+| `github.com/bowerbird-si/laravel-go-belgian-postcodes` | `go.laravel.com` v0.4.0 | v0.4.0 | v0.4.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 The core `belgianpostcodes` package builds and passes its tests on `GOARCH=386`.

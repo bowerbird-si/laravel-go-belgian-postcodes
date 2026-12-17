@@ -1,5 +1,5 @@
 tagline = "Go port of optiosteam/belgian-region-zip: Belgian postcodes, municipalities, provinces and regions"
-lead = "Look up 1,149 Belgian postcodes and Dutch and French names for 565 administrative municipalities. Source: Statbel, CC BY 4.0, valid from 1 January 2025. Use the adapter with Laravel for Go v0.3.0 or import the stdlib-only core package."
+lead = "Look up 1,149 Belgian postcodes and Dutch and French names for 565 administrative municipalities. Source: Statbel, CC BY 4.0, valid from 1 January 2025. Use the adapter with Laravel for Go v0.4.0 or import the stdlib-only core package."
 install = "go get github.com/bowerbird-si/laravel-go-belgian-postcodes"
 
 [[feature]]
@@ -19,7 +19,7 @@ title = "Stdlib-only core package"
 text = "All 1,149 postcodes and 11 subdivisions compile into static Go tables with fresh copied slices, zero third-party dependencies and 32-bit GOARCH=386 support."
 
 [[feature]]
-title = "Laravel for Go v0.3.0 adapter"
+title = "Laravel for Go v0.4.0 adapter"
 text = "Ships laravelbelgianpostcodes.Package, a BelgianPostcodes application service and context helpers alongside the standalone core package."
 
 [[example]]
