@@ -1,5 +1,5 @@
 // Package laravelbelgianpostcodes integrates github.com/bowerbird-si/laravel-go-belgian-postcodes
-// with Laravel for Go (go.laravel.com v0.3.0).
+// with Laravel for Go (go.laravel.com v0.7.0).
 //
 // Add [New] to laravel.Options.Packages, then resolve the service with [From] or call the
 // context-based helper functions in this package from handlers, jobs, listeners and commands.
